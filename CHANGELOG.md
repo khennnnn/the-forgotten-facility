@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.24.3 — Emergency Settings cursor fix
+TEST BUILD 0.24.3 sửa chỉnh Cài đặt xong vẫn hiện chuột: mọi đường đóng Settings trong gameplay (nút ×, Esc, click backdrop, Chơi tiếp & khóa chuột) đều quay thẳng gameplay, Pointer Lock/cursor ẩn/mouse look; nút riêng Quay lại Tạm dừng giữ cursor trong Pause và Resume khóa lại; cooldown/chặn hiện prompt toàn màn hình + retry. QA Chromium đúng luồng Pause→Settings→chỉnh select/slider→×/Esc/backdrop/back-to-pause/Resume đều locked đúng trạng thái; typecheck/unit 33/33/build/full multiplayer E2E/full campaign E2E PASS, 0 console errors. Deploy repo/Pages khennnnn.
+
 ## 0.24.2 — Emergency Esc Pause fix
 TEST BUILD 0.24.2 sửa Esc không hiện Tạm dừng: pointerlockchange phân biệt unlock do trình duyệt/Esc với chuột phải chủ động hiện cursor và modal/keypad/settings; Esc trình duyệt tự mở Pause rõ ràng, cursor hiện trong Pause, prompt ẩn, Resume focus và khóa lại sau cooldown/retry; Escape capture xử lý cả khi focus kẹt input/select; click canvas/chuột phải ẩn cursor. QA Chromium: browser Esc unlock→Pause visible→Settings→Resume relock, Esc→Resume relock+mouse look, right-click toggle, keypad close relock; typecheck/unit 33/33/build/full multiplayer E2E/full campaign E2E PASS, 0 console errors.
 

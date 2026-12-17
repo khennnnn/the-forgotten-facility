@@ -19,7 +19,7 @@ Open the Vite URL, create a private room, send the 8-character code or invite li
 ## Notes
 - PC keyboard/mouse + Pointer Lock. Vietnamese default, English toggle.
 - PeerJS/WebRTC public signaling, host-authoritative, no account and no game backend. Host tab must stay open; strict NAT may require a configured TURN service (see `.env.example`, never commit credentials).
-- TEST BUILD 0.24.2 is deployed on GitHub Pages; not v1.0.0, graphics rebuild continues. Click the in-game prompt to lock mouse; right-click toggles cursor show/hide; hold left mouse and drag as fallback; Esc pauses. Background music starts after the first click/key press due to browser autoplay policy.
+- TEST BUILD 0.24.3 is deployed on GitHub Pages; not v1.0.0, graphics rebuild continues. Click the in-game prompt to lock mouse; right-click toggles cursor show/hide; hold left mouse and drag as fallback; Esc pauses. Background music starts after the first click/key press due to browser autoplay policy.
 
 ## Chơi ngay / Play
 
