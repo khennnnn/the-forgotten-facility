@@ -21,6 +21,18 @@ const torus = (mat: THREE.Material, x: number, y: number, z: number, r: number, 
  * (~1.80 m with helmet, head+helmet ≈ 1/6.8 of height) in a layered fabric
  * suit with a compact pack.
  *
+ * Rebuild 30 (audit rebuild29 code / rebuild28 shots: all-brown taupe
+ * risk, narrow shoulder line, straight parallel limbs, helmet small
+ * against torso): cool slate jacket against warm tan helmet / brown
+ * leather / warm gunmetal armour for real hue+value separation;
+ * bideltoid and chest widen with the waist held (adult V-taper, not
+ * bulk), helmet/visor grow ~5% and wrap further, upper-arm/forearm/
+ * thigh/calf gain cloth volume with the joint dips kept, pauldron
+ * becomes a formed armour plate over a cloth margin, stance widens
+ * to hip width. Animation: stronger contrapposto weight shift,
+ * asymmetric idle arms (left bent forward, right straighter), walk
+ * arm cross-body swing, run elbow pump, crouch arms counterbalance
+ * forward, interact left hand braces while the right works.
  * Rebuild 29 (audit rebuild28: tube arms, light mannequin): loft rings
  * gain front/back/inner/outer shaping, so limbs are anatomical
  * cross-sections (deltoid/biceps out, inner arm and inner thigh flat,
@@ -538,8 +550,8 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     }
     const m = new THREE.MeshPhysicalMaterial({
       color: c, roughness: rough, metalness: 0,
-      clearcoat: 0.22, clearcoatRoughness: 0.55,
-      envMapIntensity: 0.55, vertexColors: true,
+      clearcoat: 0.16, clearcoatRoughness: 0.6,
+      envMapIntensity: 0.35, vertexColors: true,
     });
     m.bumpMap = fabric.bump;
     m.bumpScale = 0.028;
@@ -550,26 +562,26 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   // cooler dark trousers, warm gunmetal armour, worn tan helmet,
   // dark-brown leather. No sage/olive uniform, no pale grey mannequin,
   // no hospital teal anywhere on the body.
-  const jacket = cloth(0x554b3c);        // warm taupe-charcoal shell jacket
-  const jacketDark = cloth(0x383126);    // yoke, collar, shadow panels
+  const jacket = cloth(0x424b52);        // cool slate shell jacket (rebuild 30)
+  const jacketDark = cloth(0x29313a);    // yoke, collar, shadow panels
   const undersuit = cloth(0x1f1c19, 0.92); // warm near-black joint bellows
-  const trousers = cloth(0x3a3d34);      // cool dark slate-olive trousers
-  const trousersDark = cloth(0x2c2f28);  // knee/shin cloth, pockets, folds
-  const packMat = cloth(0x474034);       // umber canvas pack
+  const trousers = cloth(0x454233);      // cool dark slate-olive trousers
+  const trousersDark = cloth(0x353227);  // knee/shin cloth, pockets, folds
+  const packMat = cloth(0x4d4436);       // umber canvas pack
   const packDark = cloth(0x353027);
-  const strapMat = leather(0x4b301c, 0.62); // brown leather harness
-  const vestMat = hard(0x625d52, 0.38, 0.55);  // warm gunmetal chest plates
+  const strapMat = leather(0x54341e, 0.62); // brown leather harness
+  const vestMat = hard(0x403e38, 0.62, 0.16);  // warm gunmetal chest plates
   const vestDark = hard(0x35332e, 0.44, 0.5); // darker armour layer
-  const plateMat = hard(0x6a6455, 0.4, 0.55); // limb/knee/shin armour, buckles
+  const plateMat = hard(0x4a463e, 0.58, 0.2); // limb/knee/shin armour, buckles
   const armorMat = hard(0x8a6f42, 0.32, 0.85);  // worn brass hardware
-  const gloveMat = leather(0x43301f, 0.58);      // dark-brown leather gloves
-  const gloveDark = leather(0x2e2117, 0.64);
-  const bootMat = leather(0x4a3320, 0.48);        // brown leather boots
+  const gloveMat = leather(0x2e2013, 0.62);      // dark-brown leather gloves
+  const gloveDark = leather(0x281b10, 0.64);
+  const bootMat = leather(0x332216, 0.56);        // brown leather boots
   const rubber = cloth(0x191716, 0.95);
-  const helmetMat = hard(0x877455, 0.46, 0.25); // worn tan helmet shell
+  const helmetMat = hard(0x9a7f56, 0.44, 0.28); // worn tan helmet shell
   const helmetDark = hard(0x3d3a33, 0.48, 0.35); // warm gunmetal crown/cheek
   const maskMat = hard(0x2c2a26, 0.44, 0.5);
-  const tankMat = hard(0x7a6f5c, 0.3, 0.75);   // brushed worn-metal canister
+  const tankMat = hard(0x85765e, 0.3, 0.75);   // brushed worn-metal canister
   const darkHead = new THREE.MeshStandardMaterial({
     color: 0x2b1f16, roughness: 0.92, emissive: 0x090504, emissiveIntensity: 0.3,
   }); // shadowed face form behind the visor, never a lit mannequin head
@@ -673,8 +685,8 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   pelvis.add(loft(trousers, [
     { y: -0.058, rx: 0.074, rz: 0.054, cz: -0.024, front: 0.84, back: 1.04 },
     { y: -0.028, rx: 0.116, rz: 0.072, cz: -0.018, front: 0.86, back: 1.07 }, // seat at back
-    { y: 0.012, rx: 0.14, rz: 0.079, cz: -0.011, front: 0.88, back: 1.06 },  // hip bones, flat front
-    { y: 0.062, rx: 0.138, rz: 0.081, cz: -0.008, front: 0.9, back: 1.05 },
+    { y: 0.012, rx: 0.146, rz: 0.081, cz: -0.011, front: 0.88, back: 1.06 },  // hip bones, flat front
+    { y: 0.062, rx: 0.144, rz: 0.083, cz: -0.008, front: 0.9, back: 1.05 },
     { y: 0.112, rx: 0.132, rz: 0.081, cz: -0.005, front: 0.92, back: 1.03 },
     { y: 0.16, rx: 0.122, rz: 0.078, front: 0.94, back: 1.0 },
   ], 16, 1.3)); // power >1 flattens front/back planes like real trousers
@@ -684,7 +696,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     { y: 0.12, rx: 0.136, rz: 0.088, cz: -0.004, front: 0.92, back: 1.02 },
     { y: 0.142, rx: 0.131, rz: 0.084, cz: -0.003, front: 0.92, back: 1.0 },
   ], 16, 1.24)); // belt inside the hip line — never the widest thing
-  const beltBuckle = roundedBox(armorMat, 0.058, 0.038, 0.02, 0.007);
+  const beltBuckle = roundedBox(plateMat, 0.046, 0.03, 0.017, 0.006);
   beltBuckle.position.set(0, 0.12, 0.08);
   pelvis.add(beltBuckle);
   for (const side of [-1, 1] as const) {
@@ -739,16 +751,16 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   chest.position.y = 1.084;
   body.add(chest);
   const torsoRings: Ring[] = [
-    { y: -0.13, rx: 0.136, rz: 0.09, front: 0.96, back: 0.92 },
-    { y: -0.05, rx: 0.138, rz: 0.092, front: 0.96, back: 0.9 },
+    { y: -0.035, rx: 0.134, rz: 0.089, front: 0.96, back: 0.92 },
+    { y: -0.01, rx: 0.136, rz: 0.091, front: 0.96, back: 0.9 },
     { y: 0.02, rx: 0.124, rz: 0.084, cz: -0.006, front: 0.96, back: 0.9 }, // waist, adult taper
     { y: 0.09, rx: 0.136, rz: 0.09, cz: -0.002, front: 1.0, back: 0.89 },
-    { y: 0.16, rx: 0.16, rz: 0.104, cz: 0.004, front: 1.04, back: 0.88 },
-    { y: 0.23, rx: 0.174, rz: 0.112, cz: 0.007, front: 1.05, back: 0.88 }, // chest fwd, back flat
-    { y: 0.29, rx: 0.172, rz: 0.11, cz: 0.005, front: 1.04, back: 0.88 },
-    { y: 0.34, rx: 0.162, rz: 0.102, cz: 0.002, front: 1.0, back: 0.9 },  // slope begins
-    { y: 0.385, rx: 0.138, rz: 0.09, front: 0.96, back: 0.92 },           // trapezius slope
-    { y: 0.425, rx: 0.104, rz: 0.076, front: 0.94, back: 0.94 },
+    { y: 0.16, rx: 0.168, rz: 0.108, cz: 0.004, front: 1.04, back: 0.88 },
+    { y: 0.23, rx: 0.183, rz: 0.116, cz: 0.007, front: 1.05, back: 0.88 }, // chest fwd, back flat
+    { y: 0.29, rx: 0.181, rz: 0.114, cz: 0.005, front: 1.04, back: 0.88 },
+    { y: 0.34, rx: 0.17, rz: 0.106, cz: 0.002, front: 1.0, back: 0.9 },  // slope begins
+    { y: 0.385, rx: 0.147, rz: 0.094, front: 0.96, back: 0.92 },           // trapezius slope
+    { y: 0.425, rx: 0.11, rz: 0.079, front: 0.94, back: 0.94 },
     { y: 0.455, rx: 0.072, rz: 0.062 },             // trapezius → neck
   ];
   const torso = loft(jacket, torsoRings, 16, 0.99);
@@ -774,9 +786,9 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   };
   // jacket hem hugging the waist above the hip bulge
   chest.add(loft(jacketDark, [
-    { y: -0.104, rx: 0.144, rz: 0.098, cz: -0.002 },
-    { y: -0.062, rx: 0.14, rz: 0.095, cz: -0.002 },
-    { y: -0.014, rx: 0.139, rz: 0.093 },
+    { y: -0.045, rx: 0.141, rz: 0.096, cz: -0.002 },
+    { y: -0.028, rx: 0.139, rz: 0.094, cz: -0.002 },
+    { y: 0.0, rx: 0.137, rz: 0.092 },
   ], 16, 1.08));
   // curved shell following the torso loft; theta = PI/2 is the front.
   // curveTop/curveBot arch the plate edges so they never read as rectangles.
@@ -810,8 +822,14 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   // Rebuild 23: two pec panels with a real centre gap (jacket + zip
   // show through) and a narrower abdominal panel — one wide shell was
   // the rectangular slab in every front screenshot.
-  chest.add(torsoShell(0.98, 1.49, 0.152, 0.314, vestMat, 0.011, -0.045, 0.02, 0.016));
-  chest.add(torsoShell(1.65, 2.16, 0.152, 0.314, vestMat, 0.011, -0.045, 0.02, 0.016));
+  chest.add(torsoShell(0.98, 1.49, 0.152, 0.305, vestMat, 0.011, -0.025, 0.016, 0.006));
+  chest.add(torsoShell(1.65, 2.16, 0.152, 0.305, vestMat, 0.011, -0.025, 0.016, 0.006));
+  // segmented lower-rib plates wrapping the flanks under the pecs:
+  // armour reads as articulated layers over cloth, never one slab
+  chest.add(torsoShell(0.62, 1.06, 0.118, 0.2, vestDark, 0.011, -0.018, 0.014, 0.01));
+  chest.add(torsoShell(2.08, 2.52, 0.118, 0.2, vestDark, 0.011, -0.018, 0.014, 0.01));
+  chest.add(torsoShell(0.7, 1.02, 0.205, 0.27, vestDark, 0.01, -0.014, 0.01, 0.008));
+  chest.add(torsoShell(2.12, 2.44, 0.205, 0.27, vestDark, 0.01, -0.014, 0.01, 0.008));
   chest.add(torsoShell(1.09, 2.05, 0.045, 0.142, vestDark, 0.01, 0.012, 0.022, 0.01));
   // MOLLE webbing rows across the abdominal panel: sewn load-bearing
   // cloth over the plate, the opposite of a flat armour slab.
@@ -868,7 +886,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     crease.castShadow = false;
     chest.add(crease);
     const seam = tube(jacketDark, [
-      V3(side * 0.178, 0.27, -0.008), V3(side * 0.146, 0.1, -0.006), V3(side * 0.146, -0.09, -0.004),
+      V3(side * 0.186, 0.27, -0.008), V3(side * 0.146, 0.1, -0.006), V3(side * 0.14, -0.03, -0.004),
     ], 0.003, 14);
     seam.castShadow = false;
     chest.add(seam);
@@ -893,14 +911,14 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   // centre zip below the vest + hem drawcord toggles
   const zipPts: THREE.Vector3[] = [];
   for (let i = 0; i <= 6; i++) {
-    const y = lerp(-0.1, 0.03, i / 6);
+    const y = lerp(-0.04, 0.03, i / 6);
     zipPts.push(V3(0, y, chestZ(0, y, 0.004)));
   }
   const zip = tube(strapMat, zipPts, 0.0036, 16);
   zip.castShadow = false;
   chest.add(zip);
   for (const side of [-1, 1] as const) {
-    const toggle = cyl(maskMat, side * 0.06, -0.122, 0.095, 0.008, 0.024, 10);
+    const toggle = cyl(maskMat, side * 0.06, -0.055, 0.092, 0.008, 0.024, 10);
     toggle.rotation.z = side * 0.3;
     chest.add(toggle);
   }
@@ -1032,10 +1050,10 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   strapTail.position.set(-0.112, 0.03, chestZ(-0.112, 0.03, 0.014));
   chest.add(strapTail);
   strapTail.add(ribbon(strapMat,
-    [V3(0, 0, 0), V3(-0.006, -0.042, 0.007), V3(-0.002, -0.076, 0.01)],
+    [V3(0, 0, 0), V3(-0.006, -0.032, 0.007), V3(-0.002, -0.056, 0.01)],
     [V3(-0.35, 0, 1), V3(-0.35, 0, 1), V3(-0.35, 0, 1)], 0.024, 0.005, 12));
   const tailTip = roundedBox(maskMat, 0.03, 0.024, 0.01, 0.004);
-  tailTip.position.set(-0.002, -0.08, 0.012);
+  tailTip.position.set(-0.002, -0.06, 0.012);
   strapTail.add(tailTip);
   // radio riding the left shoulder strap: body, screen, PTT, short whip
   const radio = roundedBox(maskMat, 0.05, 0.088, 0.026, 0.008);
@@ -1114,32 +1132,32 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     },
   );
   helmet.position.set(0, 0.16, -0.006);
-  helmet.scale.set(0.108, 0.104, 0.117); // 21.6 wide x 20.8 tall: low shell, not egg
+  helmet.scale.set(0.113, 0.106, 0.121); // 22.6 wide x 21.2 tall: low shell, not egg
   head.add(helmet);
   const browPlate = shell(helmetDark, 1, Math.PI / 2 - 0.88, 1.76, 0.46, 0.56);
   browPlate.position.set(0, 0.162, -0.005);
-  browPlate.scale.set(0.111, 0.107, 0.12); // overlaps visor top edge
+  browPlate.scale.set(0.116, 0.109, 0.124); // overlaps visor top edge
   head.add(browPlate);
   // layered crown + cheek plates over the base shell
   const crown = shell(helmetDark, 1, Math.PI / 2 + 0.6, Math.PI * 2 - 1.2, 0, 0.94);
   crown.position.set(0, 0.162, -0.007);
-  crown.scale.set(0.11, 0.106, 0.119);
+  crown.scale.set(0.115, 0.108, 0.123);
   head.add(crown);
   for (const side of [-1, 1] as const) {
     const cheekPlate = shell(helmetDark, 1, side > 0 ? 0.0 : Math.PI - 0.88, 0.88, 1.24, 1.22);
     cheekPlate.position.set(0, 0.162, -0.005);
-    cheekPlate.scale.set(0.112, 0.107, 0.121); // meets visor temple edge
+    cheekPlate.scale.set(0.117, 0.109, 0.125); // meets visor temple edge
     head.add(cheekPlate);
-    const earPod = mesh(new THREE.SphereGeometry(1, 11, 8), helmetDark, side * 0.104, 0.128, -0.008);
-    earPod.scale.set(0.014, 0.035, 0.034);
+    const earPod = mesh(new THREE.SphereGeometry(1, 11, 8), helmetDark, side * 0.11, 0.126, -0.008);
+    earPod.scale.set(0.016, 0.038, 0.037);
     head.add(earPod);
     const tab = roundedBox(accentMat, 0.007, 0.018, 0.048, 0.003);
-    tab.position.set(side * 0.113, 0.084, -0.018);
+    tab.position.set(side * 0.119, 0.082, -0.018);
     tab.rotation.x = 0.14;
     head.add(tab);
     // short side rail with two slots
     const rail = roundedBox(maskMat, 0.012, 0.022, 0.11, 0.005);
-    rail.position.set(side * 0.11, 0.188, -0.01);
+    rail.position.set(side * 0.116, 0.19, -0.01);
     rail.rotation.x = 0.05;
     head.add(rail);
   }
@@ -1157,9 +1175,9 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       // Rebuild 23: tapered shield, not a rectangle — narrow chin
       // edge, widest at eye level, arched brow, lower corners swept up.
       const widthProfile = 0.72 + 0.28 * Math.sin(Math.min(1, v * 1.3) * Math.PI * 0.6);
-      const y = lerp(0.092, 0.21, v) + Math.sin(v * Math.PI) * 0.003;
-      const rx = (0.082 + Math.sin(v * Math.PI * 0.85) * 0.008) * widthProfile * scale;
-      const rz = (0.092 + Math.sin(v * Math.PI) * 0.01) * scale;
+      const y = lerp(0.088, 0.214, v) + Math.sin(v * Math.PI) * 0.003;
+      const rx = (0.087 + Math.sin(v * Math.PI * 0.85) * 0.008) * widthProfile * scale;
+      const rz = (0.097 + Math.sin(v * Math.PI) * 0.01) * scale;
       for (let i = 0; i <= nu; i++) {
         const u = i / nu;
         const sweep = 1.04 + 0.08 * Math.sin(v * Math.PI * 0.8); // temples wrap into cheek plates
@@ -1202,10 +1220,10 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     }
     return pts;
   };
-  const browGasket = tube(rubber, gasketPts(0.214, 0.086, 0.1, 1.06, -0.026), 0.0085, 24);
+  const browGasket = tube(rubber, gasketPts(0.218, 0.091, 0.105, 1.06, -0.026), 0.0085, 24);
   browGasket.castShadow = false;
   head.add(browGasket);
-  const cheekGasket = tube(rubber, gasketPts(0.09, 0.082, 0.098, 1.02, 0.022), 0.008, 22);
+  const cheekGasket = tube(rubber, gasketPts(0.086, 0.087, 0.103, 1.02, 0.022), 0.008, 22);
   cheekGasket.castShadow = false;
   head.add(cheekGasket);
   for (const side of [-1, 1] as const) {
@@ -1214,7 +1232,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     ], 0.006, 12);
     post.castShadow = false;
     head.add(post);
-    const hinge = cyl(maskMat, side * 0.102, 0.178, 0.048, 0.016, 0.014, 12);
+    const hinge = cyl(maskMat, side * 0.108, 0.18, 0.05, 0.017, 0.015, 12);
     hinge.rotation.z = Math.PI / 2;
     head.add(hinge);
   }
@@ -1239,7 +1257,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   head.add(counter);
   const skirt = shell(helmetMat, 1, Math.PI * 1.5 - 0.72, 1.44, 1.88, 0.6);
   skirt.position.set(0, 0.154, -0.007);
-  skirt.scale.set(0.111, 0.105, 0.12);
+  skirt.scale.set(0.116, 0.107, 0.124);
   head.add(skirt);
   head.add(loft(undersuit, [
     { y: -0.04, rx: 0.06, rz: 0.062 },
@@ -1249,14 +1267,14 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   // compact respirator under the visor with cheek filter pods
   const mask = shell(maskMat, 1, Math.PI / 2 - 0.76, 1.52, 1.7, 0.92);
   mask.position.set(0, 0.16, -0.001);
-  mask.scale.set(0.109, 0.106, 0.116); // chin bar closes under the shield
+  mask.scale.set(0.114, 0.108, 0.12); // chin bar closes under the shield
   head.add(mask);
   const valve = cyl(rubber, 0, 0.062, 0.087, 0.015, 0.016, 12);
   valve.rotation.x = Math.PI / 2 - 0.25;
   head.add(valve);
   for (let i = -1; i <= 1; i++) {
-    const vent = roundedBox(rubber, 0.007, 0.026, 0.007, 0.003);
-    vent.position.set(i * 0.021, 0.048, 0.095 - Math.abs(i) * 0.005);
+    const vent = roundedBox(rubber, 0.006, 0.02, 0.006, 0.003);
+    vent.position.set(i * 0.019, 0.05, 0.092 - Math.abs(i) * 0.005);
     vent.rotation.x = 0.35;
     vent.castShadow = false;
     head.add(vent);
@@ -1276,7 +1294,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   const rimPts: THREE.Vector3[] = [];
   for (let i = 0; i <= 20; i++) {
     const a = lerp(0.85, Math.PI * 2 - 0.85, i / 20); // from right temple, around back
-    rimPts.push(V3(Math.sin(a) * 0.101, 0.102 - Math.cos(a) * 0.012, Math.cos(a) * 0.111 - 0.006));
+    rimPts.push(V3(Math.sin(a) * 0.106, 0.1 - Math.cos(a) * 0.012, Math.cos(a) * 0.115 - 0.006));
   }
   const rimBand = tube(helmetDark, rimPts, 0.008, 40);
   head.add(rimBand);
@@ -1284,9 +1302,9 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   const crownStripePts: THREE.Vector3[] = [];
   for (let i = 0; i <= 14; i++) {
     const a = lerp(-1.15, 1.95, i / 14);
-    crownStripePts.push(V3(0, 0.162 + Math.cos(a) * 0.109, -0.007 - Math.sin(a) * 0.119));
+    crownStripePts.push(V3(0, 0.162 + Math.cos(a) * 0.112, -0.007 - Math.sin(a) * 0.123));
   }
-  const crownStripe = tube(accentMat, crownStripePts, 0.0052, 20);
+  const crownStripe = tube(accentMat, crownStripePts, 0.0062, 20);
   crownStripe.scale.x = 1.6; // flattened band, not a cord
   crownStripe.castShadow = false;
   head.add(crownStripe);
@@ -1315,17 +1333,17 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   nvgMarker.castShadow = false;
   head.add(nvgMarker);
   // helmet lamp, small, on the right side
-  const lampHousing = cyl(maskMat, 0.1, 0.2, 0.056, 0.016, 0.03, 12);
+  const lampHousing = cyl(maskMat, 0.106, 0.202, 0.058, 0.017, 0.032, 12);
   lampHousing.rotation.x = Math.PI / 2;
   head.add(lampHousing);
-  const lens = sphere(lensMat, 0.1, 0.2, 0.073, 0.011, 12, 8);
+  const lens = sphere(lensMat, 0.106, 0.202, 0.076, 0.012, 12, 8);
   lens.scale.set(1, 1, 0.45);
   lens.castShadow = false;
   head.add(lens);
 
   // flashlight: spotlight + faint volumetric cone from the helmet lamp, +Z
   const beam = new THREE.SpotLight(0xffeecb, 0, 30, 0.42, 0.6, 1.35);
-  beam.position.set(0.1, 0.2, 0.078);
+  beam.position.set(0.106, 0.202, 0.08);
   beam.target.position.set(0.02, -0.3, 7);
   head.add(beam, beam.target);
   const beamCone = new THREE.Mesh(
@@ -1335,7 +1353,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       depthWrite: false, side: THREE.DoubleSide, fog: false,
     }),
   );
-  beamCone.position.set(0.1, 0.19, 1.78);
+  beamCone.position.set(0.106, 0.192, 1.78);
   beamCone.rotation.x = Math.PI / 2 + 0.04;
   beamCone.castShadow = false;
   beamCone.receiveShadow = false;
@@ -1365,22 +1383,26 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   // undersuit bellows show in the joint. Volume from cloth, not muscle.
   const buildArm = (side: -1 | 1): ArmRig => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.18, 0.352, 0); // deltoid centre on the trapezius slope
+    shoulder.position.set(side * 0.19, 0.352, 0); // deltoid centre on the trapezius slope
     chest.add(shoulder);
     // Anatomical sleeve (rebuild 29): deltoid fuller out, inner arm
     // flat against the torso, biceps forward, triceps/olecranon back,
     // centreline bowing out then in — a clothed arm, not a tube.
     shoulder.add(loft(jacket, [
       { y: 0.055, rx: 0.044, rz: 0.058, cx: -side * 0.018, front: 0.96, back: 1.02, inner: 0.82, outer: 1.02 },
-      { y: -0.01, rx: 0.066, rz: 0.07, cx: side * 0.004, cz: 0.002, front: 1.02, back: 0.96, inner: 0.84, outer: 1.06 },
-      { y: -0.075, rx: 0.06, rz: 0.066, cx: side * 0.009, cz: 0.01, front: 1.08, back: 0.92, inner: 0.88, outer: 1.03 },
-      { y: -0.145, rx: 0.052, rz: 0.056, cx: side * 0.006, cz: 0.004, front: 1.05, back: 0.94, inner: 0.9, outer: 1.02 },
+      { y: -0.01, rx: 0.07, rz: 0.074, cx: side * 0.004, cz: 0.002, front: 1.02, back: 0.96, inner: 0.84, outer: 1.06 },
+      { y: -0.075, rx: 0.064, rz: 0.07, cx: side * 0.009, cz: 0.01, front: 1.08, back: 0.92, inner: 0.88, outer: 1.03 },
+      { y: -0.145, rx: 0.055, rz: 0.059, cx: side * 0.006, cz: 0.004, front: 1.05, back: 0.94, inner: 0.9, outer: 1.02 },
       { y: -0.21, rx: 0.043, rz: 0.046, cx: -side * 0.001, cz: -0.004, front: 0.94, back: 1.06, inner: 0.92, outer: 1.0 },
       { y: -0.285, rx: 0.039, rz: 0.042, cx: -side * 0.004, cz: -0.006, front: 0.94, back: 1.04, inner: 0.94, outer: 1.0 },
     ], 16, 0.94, side));
-    // cloth pauldron following the shoulder slope down-out, margin below
-    limbPanel(shoulder, jacketDark, side * 0.32, side * 1.68, 0.03, -0.08,
-      0.052, 0.064, side * 0.042, 0.004, 0.008);
+    // formed armour pauldron over a cloth margin, following the
+    // shoulder slope down-out; a smaller cloth lame below it so the
+    // joint articulates instead of reading as one cap (rebuild 30)
+    limbPanel(shoulder, plateMat, side * 0.3, side * 1.66, 0.035, -0.072,
+      0.056, 0.07, side * 0.044, 0.004, 0.009);
+    limbPanel(shoulder, jacketDark, side * 0.36, side * 1.6, -0.062, -0.112,
+      0.066, 0.062, side * 0.03, 0.004, 0.006);
     // dark cloth sleeve band below the pauldron: garment layer break
     limbPanel(shoulder, jacketDark, side * 0.25, side * 1.8, -0.122, -0.158,
       0.056, 0.052, side * 0.02, 0.003, 0.005);
@@ -1392,7 +1414,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     shoulder.add(diagSeam);
     if (side > 0) {
       const armPatch = roundedBox(accentMat, 0.01, 0.036, 0.028, 0.004);
-      armPatch.position.set(0.054, -0.19, 0.006);
+      armPatch.position.set(0.06, -0.19, 0.006);
       armPatch.rotation.z = -0.07;
       shoulder.add(armPatch);
     }
@@ -1417,13 +1439,13 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     elbow.add(loft(jacket, [
       { y: 0.07, rx: 0.036, rz: 0.04, cx: -side * 0.002, cz: -0.006, front: 0.94, back: 1.05, inner: 0.9, outer: 1.02 },
       { y: 0.005, rx: 0.041, rz: 0.045, cz: -0.003, front: 0.95, back: 1.04, inner: 0.92, outer: 1.0 },
-      { y: -0.05, rx: 0.054, rz: 0.058, cx: side * 0.003, cz: 0.004, front: 1.04, back: 0.96, inner: 0.88, outer: 1.05 },
-      { y: -0.115, rx: 0.046, rz: 0.05, cx: side * 0.001, cz: 0.004, front: 1.02, back: 0.97, inner: 0.9, outer: 1.03 },
+      { y: -0.05, rx: 0.057, rz: 0.061, cx: side * 0.003, cz: 0.004, front: 1.04, back: 0.96, inner: 0.88, outer: 1.05 },
+      { y: -0.115, rx: 0.049, rz: 0.053, cx: side * 0.001, cz: 0.004, front: 1.02, back: 0.97, inner: 0.9, outer: 1.03 },
       { y: -0.185, rx: 0.036, rz: 0.039, cx: -side * 0.003, cz: 0.007, front: 0.96, back: 1.02, inner: 0.92, outer: 1.0 },
       { y: -0.26, rx: 0.026, rz: 0.029, cx: -side * 0.005, cz: 0.01, front: 0.95, back: 1.02, inner: 0.92, outer: 1.0 },
     ], 16, 0.94, side)); // jacket cloth forearm, dark cuff below: layered garment
     const elbowFiller = mesh(new THREE.SphereGeometry(1, 11, 8), jacketDark, 0, -0.008, -0.004);
-    elbowFiller.scale.set(0.034, 0.04, 0.037);
+    elbowFiller.scale.set(0.032, 0.038, 0.03);
     elbow.add(elbowFiller);
     // undersuit bellows inside the elbow crease
     elbow.add(loft(undersuit, [
@@ -1436,16 +1458,16 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     limbPanel(elbow, vestDark, side * 0.72, side * 1.5, -0.025, -0.14,
       0.052, 0.05, side * 0.016, 0.002, 0.007);
     // leather elbow pad wrapping the back of the joint, following the taper
-    limbPanel(elbow, gloveMat, Math.PI - 0.54, Math.PI + 0.54, 0.015, -0.088,
-      0.044, 0.052, 0, -0.004, 0.007);
+    limbPanel(elbow, vestDark, Math.PI - 0.5, Math.PI + 0.5, 0.015, -0.082,
+      0.042, 0.049, 0, -0.004, 0.006);
     // two slanted leather straps over the sleeve: kit layering that
     // breaks the forearm silhouette at two heights, never bare tube
     for (const [sy, srx, srz, scz, tilt] of [
       [-0.105, 0.052, 0.054, 0.004, 0.16], [-0.2, 0.04, 0.042, 0.008, -0.12],
     ] as const) {
-      const strap = loft(gloveDark, [
-        { y: -0.012, rx: srx, rz: srz, cz: scz, inner: 0.92, outer: 1.02 },
-        { y: 0.012, rx: srx, rz: srz, cz: scz, inner: 0.92, outer: 1.02 },
+      const strap = loft(jacketDark, [
+        { y: -0.009, rx: srx - 0.002, rz: srz - 0.002, cz: scz, inner: 0.92, outer: 1.02 },
+        { y: 0.009, rx: srx - 0.002, rz: srz - 0.002, cz: scz, inner: 0.92, outer: 1.02 },
       ], 14, 0.96, side);
       strap.position.y = sy;
       strap.rotation.z = side * tilt;
@@ -1481,9 +1503,9 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     }
     // short glove cuff over the sleeve end, hugging — no gauntlet flare
     elbow.add(loft(gloveMat, [
-      { y: -0.2, rx: 0.038, rz: 0.042, cz: 0.006, front: 0.96, back: 1.04, inner: 0.94, outer: 1.0 },
-      { y: -0.238, rx: 0.036, rz: 0.04, cz: 0.009, front: 0.96, back: 1.03, inner: 0.94, outer: 1.0 },
-      { y: -0.278, rx: 0.033, rz: 0.037, cz: 0.011, front: 0.97, back: 1.02, inner: 0.95, outer: 1.0 },
+      { y: -0.2, rx: 0.035, rz: 0.039, cz: 0.006, front: 0.96, back: 1.04, inner: 0.94, outer: 1.0 },
+      { y: -0.238, rx: 0.033, rz: 0.037, cz: 0.009, front: 0.96, back: 1.03, inner: 0.94, outer: 1.0 },
+      { y: -0.278, rx: 0.031, rz: 0.035, cz: 0.011, front: 0.97, back: 1.02, inner: 0.95, outer: 1.0 },
     ], 14, 0.96, side));
     const wrist = new THREE.Group();
     wrist.position.y = -0.26;
@@ -1506,14 +1528,14 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     const fingers: ArmRig['fingers'] = [];
     // three-segment fingers on real knuckle pivots, staggered human lengths
     const fingerSpec = [
-      { len: [0.032, 0.023, 0.018], r: 0.0108, rest: 0.42 },
-      { len: [0.034, 0.025, 0.019], r: 0.0112, rest: 0.48 },
-      { len: [0.033, 0.024, 0.018], r: 0.0108, rest: 0.56 },
-      { len: [0.026, 0.018, 0.016], r: 0.0098, rest: 0.72 },
+      { len: [0.03, 0.021, 0.016], r: 0.0122, rest: 0.55 },
+      { len: [0.032, 0.023, 0.017], r: 0.0126, rest: 0.62 },
+      { len: [0.031, 0.022, 0.016], r: 0.0122, rest: 0.7 },
+      { len: [0.024, 0.017, 0.014], r: 0.0112, rest: 0.85 },
     ];
     const knuckleY = [-0.086, -0.091, -0.089, -0.081];
     fingerSpec.forEach((spec, i) => {
-      const fx = -0.03 + i * 0.02;
+      const fx = -0.027 + i * 0.018;
       let parent: THREE.Object3D = wrist;
       let py = knuckleY[i];
       spec.len.forEach((segLen, j) => {
@@ -1579,13 +1601,13 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   // the leg reads as a garment over an adult leg, never an olive tube.
   const buildLeg = (side: -1 | 1): LegRig => {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.072, 0, 0); // feet under hip bones, thighs inside pelvis line
+    hip.position.set(side * 0.077, 0, 0); // feet under hip bones, thighs inside pelvis line
     pelvis.add(hip);
     hip.add(loft(trousers, [
       { y: 0.04, rx: 0.07, rz: 0.084, cx: side * 0.001, cz: -0.002, front: 0.98, back: 1.04, inner: 0.86, outer: 1.04 },
-      { y: -0.04, rx: 0.078, rz: 0.09, cz: 0.002, front: 1.02, back: 1.02, inner: 0.88, outer: 1.05 },
-      { y: -0.13, rx: 0.076, rz: 0.088, cz: 0.008, front: 1.08, back: 0.94, inner: 0.9, outer: 1.03 }, // quad fwd
-      { y: -0.22, rx: 0.066, rz: 0.075, cx: -side * 0.003, cz: 0.004, front: 1.05, back: 0.96, inner: 0.92, outer: 1.01 },
+      { y: -0.04, rx: 0.082, rz: 0.094, cz: 0.002, front: 1.02, back: 1.02, inner: 0.88, outer: 1.05 },
+      { y: -0.13, rx: 0.08, rz: 0.092, cz: 0.008, front: 1.08, back: 0.94, inner: 0.9, outer: 1.03 }, // quad fwd
+      { y: -0.22, rx: 0.069, rz: 0.078, cx: -side * 0.003, cz: 0.004, front: 1.05, back: 0.96, inner: 0.92, outer: 1.01 },
       { y: -0.31, rx: 0.056, rz: 0.063, cx: -side * 0.005, cz: 0.001, front: 1.02, back: 0.98, inner: 0.94, outer: 1.0 },
       { y: -0.39, rx: 0.047, rz: 0.053, cx: -side * 0.007, cz: -0.001, front: 0.96, back: 1.04, inner: 0.95, outer: 1.0 },
       { y: -0.52, rx: 0.042, rz: 0.047, cx: -side * 0.008, cz: -0.003, front: 0.96, back: 1.03 },
@@ -1652,15 +1674,15 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     knee.add(loft(trousers, [
       { y: 0.14, rx: 0.04, rz: 0.044, cx: -side * 0.004, cz: -0.003, front: 0.98, back: 1.02 },
       { y: 0.02, rx: 0.046, rz: 0.051, cx: -side * 0.005, cz: -0.004, front: 1.02, back: 0.96 }, // knee narrow
-      { y: -0.055, rx: 0.062, rz: 0.074, cx: -side * 0.005, cz: -0.018, front: 0.8, back: 1.14, inner: 0.94, outer: 1.04 },
-      { y: -0.13, rx: 0.057, rz: 0.068, cx: -side * 0.005, cz: -0.017, front: 0.82, back: 1.12, inner: 0.95, outer: 1.03 },
+      { y: -0.055, rx: 0.065, rz: 0.077, cx: -side * 0.005, cz: -0.018, front: 0.8, back: 1.14, inner: 0.94, outer: 1.04 },
+      { y: -0.13, rx: 0.06, rz: 0.071, cx: -side * 0.005, cz: -0.017, front: 0.82, back: 1.12, inner: 0.95, outer: 1.03 },
       { y: -0.21, rx: 0.044, rz: 0.051, cx: -side * 0.006, cz: -0.01, front: 0.86, back: 1.08 },
       { y: -0.29, rx: 0.032, rz: 0.037, cx: -side * 0.006, cz: -0.006, front: 0.9, back: 1.04 }, // Achilles
       { y: -0.35, rx: 0.027, rz: 0.032, cx: -side * 0.006, cz: -0.003, front: 0.92, back: 1.02 },
       { y: -0.41, rx: 0.026, rz: 0.03, cx: -side * 0.006, front: 0.94, back: 1.0 },
     ], 16, 0.95, side)); // calf heads behind a flat shin, never a centred tube
     const kneeFiller = mesh(new THREE.SphereGeometry(1, 11, 8), trousersDark, 0, -0.012, -0.01);
-    kneeFiller.scale.set(0.043, 0.045, 0.04);
+    kneeFiller.scale.set(0.041, 0.043, 0.032);
     knee.add(kneeFiller);
     // undersuit bellows behind the knee joint
     knee.add(loft(undersuit, [
@@ -1680,7 +1702,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     kneeGroove.castShadow = false;
     knee.add(kneeGroove);
     // gunmetal shin armour over the trouser leg, cloth showing at margins
-    limbPanel(knee, plateMat, -0.45, 0.45, -0.095, -0.31, 0.054, 0.04,
+    limbPanel(knee, plateMat, -0.37, 0.37, -0.1, -0.275, 0.052, 0.042,
       side * 0.012, -0.006, 0.007); // narrower shin guard on the flat shin
     for (const pts of [
       [V3(-side * 0.036, -0.19, 0.032), V3(-side * 0.007, -0.21, 0.042), V3(side * 0.03, -0.235, 0.03)],
@@ -1726,9 +1748,9 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       [-0.076, -0.072], [-0.08, -0.02], [-0.068, 0.014], [-0.024, 0.026],
       [0.024, 0.01], [0.064, -0.028], [0.1, -0.052], [0.122, -0.068],
       [0.118, -0.08], [0.056, -0.082], [-0.024, -0.082], [-0.072, -0.08],
-    ], 0.092, 0.013)); // ~25 cm adult boot with bevel
+    ], 0.093, 0.013)); // ~25 cm adult boot
     const toeCap = mesh(new THREE.SphereGeometry(1, 12, 9), rubber, 0, -0.07, 0.1);
-    toeCap.scale.set(0.037, 0.017, 0.034);
+    toeCap.scale.set(0.042, 0.02, 0.04);
     ankle.add(toeCap);
     const tongue = roundedBox(bootMat, 0.045, 0.105, 0.016, 0.007);
     tongue.position.set(0, 0.04, 0.039);
@@ -1751,7 +1773,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       [-0.08, -0.072], [-0.082, -0.086], [-0.052, -0.088], [0.074, -0.088],
       [0.122, -0.084], [0.134, -0.075], [0.128, -0.064], [0.066, -0.062],
       [-0.024, -0.064], [-0.074, -0.067],
-    ], 0.098, 0.01));
+    ], 0.099, 0.01));
     // heel welt seam: stitched leather over the sole, not moulded plastic
     const welt = tube(gloveDark, [
       V3(-0.038, -0.06, -0.052), V3(0, -0.064, -0.08), V3(0.038, -0.06, -0.052),
@@ -1867,7 +1889,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       + (crouchMoving ? w.crouch * 0.2 : 0);
     const kneeAmp = (w.walk * 0.62 + w.run * 1.0) * ampScale + w.turn * 0.4
       + (crouchMoving ? w.crouch * 0.6 : 0);
-    const shift = (0.014 + Math.sin(t * 0.42) * 0.011) * w.idle; // weight over left leg
+    const shift = (0.02 + Math.sin(t * 0.42) * 0.013) * w.idle; // weight over left leg
     const poseLeg = (
       leg: LegRig, side: -1 | 1, ph: number,
       crouchHip: number, crouchKnee: number, idleKnee: number,
@@ -1897,32 +1919,32 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     };
     // subtle contrapposto: left leg bearing weight, right knee soft
     poseLeg(legL, -1, phase, -1.02, 1.58, 0.035, -0.05, 0.01);
-    poseLeg(legR, 1, phase + Math.PI, -0.72, 1.62, 0.2, 0.09, 0.028);
+    poseLeg(legR, 1, phase + Math.PI, -0.72, 1.62, 0.26, 0.11, 0.036);
 
     // ---- arms: hang close, counter-swing, elbow pump on run
     const armSwing = (w.walk * 0.38 + w.run * 0.56) * ampScale + w.turn * 0.18
       + (crouchMoving ? w.crouch * 0.14 : 0);
-    const elbowBase = -(0.27 + w.idle * 0.3 + w.walk * 0.16 + w.run * 0.66 + w.crouch * 0.36 + w.turn * 0.18);
+    const elbowBase = -(0.27 + w.idle * 0.26 + w.walk * 0.2 + w.run * 0.74 + w.crouch * 0.34 + w.turn * 0.18);
     const armOut = 0.08 + w.idle * 0.085 + w.crouch * 0.12 + w.turn * 0.1 - w.run * 0.025;
     const poseArm = (arm: ArmRig, side: -1 | 1, ph: number): void => {
       arm.shoulder.rotation.x = (Math.sin(ph) + 0.08 * Math.sin(ph * 2 - 0.6))
         * armSwing * (side < 0 ? 0.94 : 1.05)
         + Math.sin(t * 1.45 + side * 1.7) * 0.013 * w.idle
-        - w.crouch * (side < 0 ? 0.52 : 0.38) + (side < 0 ? -0.11 : 0.055) * w.idle;
+        - w.crouch * (side < 0 ? 0.66 : 0.5) + (side < 0 ? -0.17 : 0.07) * w.idle;
       arm.shoulder.rotation.z = side * (armOut + (side > 0 ? 0.028 : -0.012) * w.idle
         + Math.sin(t * 0.9 + side) * 0.007 * w.idle);
-      arm.shoulder.rotation.y = -side * 0.05 - Math.sin(ph) * (w.walk * 0.07 + w.run * 0.16);
+      arm.shoulder.rotation.y = -side * 0.05 - Math.sin(ph) * (w.walk * 0.1 + w.run * 0.2) - side * w.run * 0.06;
       arm.elbow.rotation.x = elbowBase
         - Math.pow(Math.max(0, -Math.sin(ph - 0.35)), 1.3) * (0.1 + w.run * 0.2)
         + Math.sin(t * 1.1 + side) * 0.017 * w.idle
-        - (side < 0 ? 0.24 : 0.08) * w.idle;
+        - (side < 0 ? 0.34 : 0.1) * w.idle - w.crouch * (side < 0 ? 0.22 : 0.12);
       arm.elbow.rotation.z = -side * (0.1 + w.idle * 0.06); // carrying angle: forearm in
       arm.wrist.rotation.set(
         -0.1 - w.run * 0.16 + Math.sin(ph - 0.9) * (w.walk * 0.09 + w.run * 0.14)
           + Math.sin(t * 1.1 + side * 2) * 0.026 * w.idle,
         side * (0.48 - w.run * 0.26), side * 0.05 + Math.sin(ph - 0.6) * 0.045 * loco,
       );
-      const curl = w.idle * 0.13 + w.walk * 0.3 + w.run * 0.85 + w.crouch * 0.36
+      const curl = w.idle * 0.22 + w.walk * 0.3 + w.run * 0.85 + w.crouch * 0.36
         + (side > 0 ? w.interact * (0.8 + 0.18 * Math.sin(t * 5.2)) : w.interact * 0.28)
         + Math.sin(t * 0.8 + side * 2.1) * 0.032 * w.idle;
       for (const f of arm.fingers) {
@@ -1943,8 +1965,9 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       armR.wrist.rotation.x = lerp(armR.wrist.rotation.x, -0.28 + Math.sin(t * 2.6 - 0.8) * 0.11, iw);
       armR.wrist.rotation.y = lerp(armR.wrist.rotation.y, 0.04, iw);
       armR.wrist.rotation.z = lerp(armR.wrist.rotation.z, Math.sin(t * 2.6) * 0.13, iw);
-      armL.shoulder.rotation.x = lerp(armL.shoulder.rotation.x, -0.38, iw * 0.7);
-      armL.elbow.rotation.x = lerp(armL.elbow.rotation.x, -0.8, iw * 0.7);
+      armL.shoulder.rotation.x = lerp(armL.shoulder.rotation.x, -0.52, iw * 0.75);
+      armL.elbow.rotation.x = lerp(armL.elbow.rotation.x, -0.95, iw * 0.75);
+      armL.wrist.rotation.x = lerp(armL.wrist.rotation.x, -0.35, iw * 0.75);
     }
     for (const arm of [armL, armR]) {
       const flex = clamp(-arm.elbow.rotation.x, 0, 1.7);
@@ -1962,13 +1985,13 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     const lean = w.walk * 0.05 + w.run * 0.145 + w.crouch * 0.34 - (backward ? 0.035 : 0);
     chest.rotation.x = lean + breath * 0.012 * w.idle + 0.024 * w.idle;
     chest.rotation.y = s * (w.walk * 0.07 + w.run * 0.1 + w.crouch * 0.035) + iw * 0.065 + 0.04 * w.idle;
-    chest.rotation.z = -s * (w.walk * 0.022 + w.run * 0.037) - 0.026 * w.idle;
+    chest.rotation.z = -s * (w.walk * 0.026 + w.run * 0.04) - 0.038 * w.idle;
     chest.position.x = shift * 0.6 + iw * 0.01;
     chest.position.y = 1.084 + breath * 0.003 * w.idle;
     chest.position.z = -w.crouch * 0.01;
     pelvis.rotation.y = -s * (w.walk * 0.058 + w.run * 0.082);
-    pelvis.rotation.z = s * (w.walk * 0.037 + w.run * 0.052)
-      + (0.036 + Math.sin(t * 0.42) * 0.012) * w.idle;
+    pelvis.rotation.z = s * (w.walk * 0.042 + w.run * 0.056)
+      + (0.05 + Math.sin(t * 0.42) * 0.014) * w.idle;
     pelvis.rotation.x = w.crouch * 0.14 + 0.033 * w.idle;
     pelvis.position.x = shift + s * 0.013 * loco;
     body.position.x = -s * 0.006 * loco;

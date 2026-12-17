@@ -485,9 +485,9 @@ const FLOWER_COLORS = [0xa8733c, 0x5a7186, 0xd8c8a4, 0x77617e, 0x9c5a44, 0x4e7a6
 // cards. Tints are now pale sage variations (hue/value jitter only);
 // the texture layers below carry the actual leaf colour, and the
 // shade layer stays one clear step darker for canopy depth.
-const LEAF_TINTS = [0xdcecb4, 0xbcdaa2, 0xf0f0bc, 0xaed2a4, 0xe2e2a4, 0xc4e0b2, 0xd0e6aa];
-const LEAF_SHADE = [0x93b294, 0x82a48a, 0x9cb89a, 0x89a68c]; // blue-green under-layer, one clear step down
-const FERN_TINTS = [0xe0ecbc, 0xc6dda6, 0xecf0c8, 0xb4d29e];
+const LEAF_TINTS = [0xd2e4a8, 0xaed29a, 0xe4e8ae, 0x9fc698, 0xd6da9c, 0xb6d4a6, 0xc2dc9e]; // rebuild 30: one step deeper
+const LEAF_SHADE = [0x7fa184, 0x6f9478, 0x89a68a, 0x76967c]; // blue-green under-layer, one clear step down
+const FERN_TINTS = [0xd4e2ac, 0xb8d096, 0xe0e6b6, 0xa4c48e];
 
 export function buildEdenSet(mats: MaterialSet, accent: number, quality: string): ChapterSet {
   const group = new THREE.Group();
@@ -639,6 +639,19 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   // clearance radius are unchanged; heart scales up to fill gaps.
   // Medium 164 -> 110. Low cluster is byte-identical (10 flat cards
   // + 5x3 heart = 60 tris, same sizes).
+  // Rebuild 30 (Eden audit, kho 50): contrast pass, no new draws.
+  // God-ray wash cut ~45% and cones narrowed, ambient becomes a
+  // hemisphere (warm sky / deep-green ground) so shade models
+  // instead of flattening olive; skylight keys fall off harder.
+  // Leaf/fern/bark tints deepen one step and card values clamp
+  // tighter (fringe stops blowing pale, heart reads as shadow).
+  // Path foot-worn ellipses shrink/darken/split so plates stop
+  // showing pale blobs; deck deepens with a damp sheen step;
+  // grass cones widen from needles to blades (4/tuft); puzzle
+  // blooms grow ~12% with brighter hearts/halo/markers; FLORA
+  // canvas gains vignette+scanlines and the screen pulse dims
+  // so panes sit in their housings. Layout/colliders/puzzle/API
+  // and Abyss unchanged; alphaTest crisps in eden-assets.ts.
   // Rebuild 29 (Eden audit, kho 50): floor/path order, FLORA
   // billboard and canopy/light contrast. Telemetry becomes a
   // recessed triptych in a deep planted housing (merged UV-subrect
@@ -663,7 +676,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       const uv = heart.attributes.uv; const col = heart.attributes.color;
       for (let i = 0; i < uv.count; i++) {
         uv.setXY(i, 0.78, 0.34);
-        col.setXYZ(i, col.getX(i) * 0.27, col.getY(i) * 0.34, col.getZ(i) * 0.26);
+        col.setXYZ(i, col.getX(i) * 0.2, col.getY(i) * 0.27, col.getZ(i) * 0.2); // rebuild 30: heart = shadow
       }
     }
     const parts: Array<{ geo: THREE.BufferGeometry; m: THREE.Matrix4 }> = [{
@@ -740,8 +753,8 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       const wid = (kind < 2 ? len * rr(lr, 0.66, 0.8)
         : kind === 2 ? len * rr(lr, 1.05, 1.24) : len * rr(lr, 0.54, 0.66))
         * (low ? 1 : 1.18 / 1.22);
-      const val = Math.max(0.42, Math.min(1.68,
-        0.8 + dir.y * 0.38 + (shell - 0.4) * 0.85 + rr(lr, -0.15, 0.15)));
+      const val = Math.max(0.36, Math.min(1.5,
+        0.76 + dir.y * 0.38 + (shell - 0.4) * 0.85 + rr(lr, -0.15, 0.15))); // rebuild 30
       const m = new THREE.Matrix4().makeBasis(
         side.multiplyScalar(wid), face.multiplyScalar(len), sweep.multiplyScalar(len));
       // Anchor the card base inside the heart so sprays grow out of
@@ -765,7 +778,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     const c = document.createElement('canvas'); c.width = 1024; c.height = 576;
     const x = c.getContext('2d')!;
     const bg = x.createLinearGradient(0, 0, 0, 576);
-    bg.addColorStop(0, '#17382a'); bg.addColorStop(0.55, '#102a20'); bg.addColorStop(1, '#0b2018');
+    bg.addColorStop(0, '#122c20'); bg.addColorStop(0.55, '#0d231a'); bg.addColorStop(1, '#081a12'); // rebuild 30
     x.fillStyle = bg; x.fillRect(0, 0, 1024, 576);
     x.strokeStyle = 'rgba(140,220,165,.13)'; x.lineWidth = 1;
     for (let gx = 0; gx <= 1024; gx += 64) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, 576); x.stroke(); }
@@ -836,6 +849,13 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     sheen.addColorStop(0.47, 'rgba(220,240,210,.10)');
     sheen.addColorStop(0.58, 'rgba(220,240,210,0)');
     x.fillStyle = sheen; x.fillRect(0, 0, 1024, 576);
+    // Rebuild 30: vignette + scanlines seat the panes in glass —
+    // a flat bright rectangle was the billboard read.
+    const vig = x.createRadialGradient(512, 288, 240, 512, 288, 720);
+    vig.addColorStop(0, 'rgba(2,10,6,0)'); vig.addColorStop(1, 'rgba(2,10,6,.46)');
+    x.fillStyle = vig; x.fillRect(0, 0, 1024, 576);
+    x.fillStyle = 'rgba(0,0,0,.07)';
+    for (let sy = 0; sy < 576; sy += 4) x.fillRect(0, sy, 1024, 1);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return t;
@@ -854,11 +874,11 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   // tints carry the per-part variation.
   const bark = new THREE.MeshStandardMaterial({
     map: barkTex, bumpMap: barkTex, bumpScale: 0.13, roughnessMap: barkTex,
-    color: 0xf4eed8, roughness: 0.98, metalness: 0, // rebuild 27: trunks read thin-dark, lift bark value
+    color: 0xe8dec4, roughness: 0.98, metalness: 0, // rebuild 30: bark stops washing pale
   });
   const barkDark = new THREE.MeshStandardMaterial({
     map: barkTex, bumpMap: barkTex, bumpScale: 0.11, roughnessMap: barkTex,
-    color: 0xdbdcbe, roughness: 0.98, metalness: 0,
+    color: 0xc9c9a6, roughness: 0.98, metalness: 0,
   });
   const canopyMat = windify(new THREE.MeshStandardMaterial({
     // Rebuild 24: alpha-cut scanned leaf sprays (atlas swaps in via
@@ -868,8 +888,8 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     // tint hues the cluster; a whisper of green emissive lifts the
     // shadow side only.
     map: leafTexture(), alphaTest: 0.45, vertexColors: true,
-    side: THREE.DoubleSide, roughness: 0.92, metalness: 0, color: 0xf0f4d4,
-    emissive: 0x1e3410, emissiveIntensity: 0.08,
+    side: THREE.DoubleSide, roughness: 0.95, metalness: 0, color: 0xe2ecc6,
+    emissive: 0x1e3410, emissiveIntensity: 0.045, // rebuild 30: shade stays shade
   }), 0.035);
   const soilTex = soilTexture();
   // Wet soil/moss discs: damp sheen, clear-edged beds only.
@@ -905,7 +925,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   const fernTex = fernTexture();
   const fernMat = windify(new THREE.MeshStandardMaterial({
     map: fernTex, alphaTest: 0.38, roughness: 0.96, side: THREE.DoubleSide,
-    emissive: 0x1e3816, emissiveIntensity: 0.1,
+    emissive: 0x1e3816, emissiveIntensity: 0.06, // rebuild 30
   }), 0.03);
   // Rebuild 23: CC0 Poly Haven PBR (eden-assets.ts) swaps over the
   // procedural maps above once loaded — bark, forest-floor soil,
@@ -965,7 +985,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   })();
   const petalMat = windify(new THREE.MeshStandardMaterial({
     map: petalTex, color: 0xffffff, roughness: 0.82, side: THREE.DoubleSide,
-    emissive: 0x20140e, emissiveIntensity: 0.035,
+    emissive: 0x20140e, emissiveIntensity: 0.05, // rebuild 30: blooms lift in shade
   }), 0.024);
   const centreMat = glowMat(0x8a6a42, 0.12);
   const stemMat = std(0x435f42, 0.95, 0);
@@ -1400,7 +1420,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   // their sequence colour index into PUZZLE_COLORS.
   const PUZZLE_COLORS = [0xa8382c, 0x38699c, 0xc78c2c, 0x6d548f, 0xe8d8ae, 0x8f3d5c, 0x35806c];
   // Same sequence hues at seam brightness: a muted echo, never neon.
-  const PUZZLE_DIM = [0xa05042, 0x4e6e8c, 0xb88648, 0x6e5e86, 0xbcae8c, 0x8c4c62, 0x4c7e6a];
+  const PUZZLE_DIM = [0xb85a48, 0x5a7ea0, 0xc89450, 0x7d6c9c, 0xcdbb96, 0x9c5870, 0x589078]; // rebuild 30: markers read at range
   interface ConsoleSpot { x: number; z: number; puzzle?: number; bedDx?: number; bedDz?: number }
   const consoleSpots: ConsoleSpot[] = [
     { x: -13, z: -9.2 }, { x: 13, z: -9.2 },
@@ -1559,7 +1579,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       if (kind === 0) {
         // Forest glass: bright daylight gradient, NO internal ruling.
         skyGeos.push({
-          geo: gradientGeo(w, h, 0xf0f0c0, 0x84a86a, 0x35543a),
+          geo: gradientGeo(w, h, 0xe6eabe, 0x74985e, 0x2c4a32), // rebuild 30: forest depth, no pale wash
           m: m4(cx, cy, zGlass, 0, face < 0 ? Math.PI : 0, 0, 1, 1, 1),
         });
         sheenGeos.push({
@@ -1601,18 +1621,18 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
           cx - flip * w * 0.12, y0 + h * 0.62, zFrame + face * 0.18, face, 5);
       } else if (kind === 1) {
         // Living wall: soil backing + layered planting, zero glass.
-        soilSolid.box(cx, cy, wallZ + face * 0.1, w, h, 0.14, 0x66785a);
+        soilSolid.box(cx, cy, wallZ + face * 0.1, w, h, 0.14, 0x47563f); // rebuild 30: gaps read as shadow soil
         frame.box(cx - (w / 2 + 0.05), cy, zFrame, 0.13, h + 0.14, 0.16, 0x4e5e52);
         frame.box(cx, y1 + 0.06, zFrame, w + 0.2, 0.14, 0.16, 0x46564a);
-        canopyPush(m4(cx - w * 0.26, y0 + h * 0.34, zFrame + face * 0.28,
+        canopyPush(m4(cx - w * 0.26, y0 + h * 0.34, zFrame + face * rr(wr2, 0.22, 0.36),
           0.25, cx, 0.2, w * 0.48, h * 0.5, 0.52), LEAF_SHADE[2]);
-        canopyPush(m4(cx + w * 0.24, cy + h * 0.1, zFrame + face * 0.38,
+        canopyPush(m4(cx + w * 0.24, cy + h * 0.1, zFrame + face * rr(wr2, 0.34, 0.52),
           -0.2, cx * 2, -0.15, w * 0.5, h * 0.54, 0.56), LEAF_TINTS[(variant + 2) % LEAF_TINTS.length]);
-        canopyPush(m4(cx - flip * w * 0.08, y1 - h * 0.2, zFrame + face * 0.26,
+        canopyPush(m4(cx - flip * w * 0.08, y1 - h * 0.2, zFrame + face * rr(wr2, 0.2, 0.34),
           0.15, cx * 3, 0.1, w * 0.44, h * 0.42, 0.48), LEAF_TINTS[variant % LEAF_TINTS.length]);
-        canopyPush(m4(cx + flip * w * 0.38, y0 + h * 0.18, zFrame + face * 0.34,
+        canopyPush(m4(cx + flip * w * 0.38, y0 + h * 0.18, zFrame + face * rr(wr2, 0.28, 0.44),
           -0.3, cx * 4, 0.25, w * 0.38, h * 0.4, 0.5), LEAF_SHADE[0]);
-        canopyPush(m4(cx - flip * w * 0.4, cy + h * 0.28, zFrame + face * 0.42,
+        canopyPush(m4(cx - flip * w * 0.4, cy + h * 0.28, zFrame + face * rr(wr2, 0.36, 0.56),
           0.3, cx * 6, -0.3, w * 0.32, h * 0.34, 0.46), LEAF_TINTS[(variant + 4) % LEAF_TINTS.length]);
         glowStrip.box(cx, y1 - 0.12, zFrame + face * 0.3, w * 0.72, 0.026, 0.05, 0xd8a860);
         for (let i = 0; i < 9; i++) { // fern sprays out of the soil face
@@ -1633,7 +1653,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
         // to one side, pipe runs + telemetry on the solid remainder.
         const slitX = cx - flip * w * 0.3;
         skyGeos.push({
-          geo: gradientGeo(w * 0.26, h * 0.92, 0xececb8, 0x7a9e64, 0x2c4c34),
+          geo: gradientGeo(w * 0.26, h * 0.92, 0xe2e4b2, 0x6d9258, 0x26422c),
           m: m4(slitX, cy, zGlass, 0, face < 0 ? Math.PI : 0, 0, 1, 1, 1),
         });
         for (const sx of [-1, 1]) {
@@ -1747,8 +1767,8 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       new THREE.PlaneGeometry(34.6, 22.6),
       (() => {
         const m = new THREE.MeshStandardMaterial({
-          map: deckTex, bumpMap: deckTex, bumpScale: 0.006, color: 0x99a686,
-          roughness: 0.8, metalness: 0.02, envMapIntensity: 0.26,
+          map: deckTex, bumpMap: deckTex, bumpScale: 0.006, color: 0x879873,
+          roughness: 0.74, metalness: 0.02, envMapIntensity: 0.34, // rebuild 30: deeper damp deck
         }); // rebuild 27: deck a step deeper so planting/path separate
         applyEdenPbr(m, 'concrete', 13, 9, 0.6); // moss concrete deck, finer repeat = less blotch
         return m;
@@ -1786,15 +1806,15 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     // Scattered damp/moss/dry variation over the open deck. Tints stay
     // near the deck value so patches melt in; edges are the irregular
     // ground geometry, never ellipses or rectangles.
-    const deckTints = [0x5f7a52, 0x526e46, 0x6d8a5c, 0x5c6e48, 0x678254, 0x57724c]; // saturated moss, clear of deck value
-    for (let i = 0; i < 24; i++) {
+    const deckTints = [0x55704a, 0x49663e, 0x618052, 0x526644, 0x5d7a4a, 0x4f6c44]; // rebuild 30: saturated moss
+    for (let i = 0; i < 30; i++) { // rebuild 30: fewer bare voids
       const px = rr(detailR, -16.2, 16.2);
       const pz = rr(detailR, -10.4, 10.4);
       if (Math.hypot((px - pondX) / 4.1, (pz - pondZ) / 2.65) < 1) continue;
       if (Math.abs(px) < 0.8 && pz < 3.6) continue; // root partition
       if (nearPath(px, pz, 0.95) && detailR() < 0.35) continue;
       groundPatch(px, 0.022 + detailR() * 0.008, pz,
-        rr(detailR, 0.55, 1.05), rr(detailR, 0.38, 0.72),
+        rr(detailR, 0.5, 0.92), rr(detailR, 0.34, 0.64),
         deckTints[Math.floor(detailR() * deckTints.length)], detailR() * Math.PI);
       if (i % 3 === 0) { // overlapping second tongue, melt the edge
         groundPatch(px + rr(detailR, -0.5, 0.5), 0.028, pz + rr(detailR, -0.4, 0.4),
@@ -1825,7 +1845,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     // partition base. The walking lanes stay comparatively clear.
     for (const [lx, lz] of [[-8, -9.05], [8, -9.05], [-15.2, -4.2], [15.2, -4.2],
       [-8, 9.15], [9.5, 9.15], [-1.9, -1.2], [1.9, -1.2], [-12.5, 4.6], [13.5, 3.2]] as Array<[number, number]>) {
-      fallenLeaves(lx, 0.032, lz, 0.95, 0.36, 9);
+      fallenLeaves(lx, 0.032, lz, 0.95, 0.36, 12); // rebuild 30
     }
     // Door->elevator lane stays completely clean: no guide dashes,
     // no glow line — the threshold plate and skylight pool mark it.
@@ -1871,8 +1891,14 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
         // ground geometry, so wear melts in instead of striping).
         // Pale warm wear against the darker plates: the lane reads
         // as a walked route, not a blank grey ribbon.
-        groundPatch(pcx, 0.094, pcz, plen * 0.44, plateW * 0.24,
-          detailR() < 0.6 ? 0xb4c09e : 0xa4b28e, -ang + rr(detailR, -0.05, 0.05));
+        // Rebuild 30: two smaller, darker, offset wear patches —
+        // one big pale ellipse per plate read as a puddle decal.
+        for (const wo of [-0.24, 0.26]) {
+          groundPatch(pcx + ux * plen * wo + vx * rr(detailR, -0.14, 0.14), 0.094,
+            pcz + uz * plen * wo + vz * rr(detailR, -0.14, 0.14),
+            plen * 0.27, plateW * 0.17,
+            detailR() < 0.6 ? 0x9cab8c : 0x8fa07e, -ang + rr(detailR, -0.16, 0.16));
+        }
         // Rare damp sheen only — no dark wet streak painted across
         // the plate (that was the mud-smear read).
         if (detailR() < 0.1) {
@@ -1899,12 +1925,12 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
             frame.box(ex - vx * es * 0.045, 0.1, ez - vz * es * 0.045,
               0.4, 0.018, 0.045, 0x46544a, yaw);
           }
-          if (detailR() < 0.22) { // fern tuft softening the kerb foot
+          if (detailR() < 0.28) { // fern tuft softening the kerb foot (rebuild 30)
             heroLeaf.push(m4(ex + vx * es * 0.16, 0.03, ez + vz * es * 0.16,
               rr(detailR, -0.4, 0.1), detailR() * Math.PI * 2, rr(detailR, -0.2, 0.2),
               0.5, 0.44, 0.52), FERN_TINTS[Math.floor(detailR() * FERN_TINTS.length)]);
           }
-          if (detailR() < 0.24) {
+          if (detailR() < 0.34) { // rebuild 30: moss hugs the kerb line
             groundPatch(ex, 0.04, ez, rr(detailR, 0.2, 0.32), rr(detailR, 0.13, 0.22),
               DAMP[Math.floor(detailR() * DAMP.length)], detailR() * Math.PI);
           }
@@ -1926,7 +1952,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
           }
           const ts2 = sIdx % 2 ? -0.3 : 0.3;
           stoneSolid.box(pcx + vx * ts2, 0.091, pcz + vz * ts2,
-            plen * 0.52, 0.012, 0.42, 0xaebba0, yaw + (sIdx % 2 ? 0.05 : -0.05));
+            plen * 0.44, 0.012, 0.34, 0x9dab92, yaw + (sIdx % 2 ? 0.05 : -0.05)); // rebuild 30
           for (const es3 of [-1, 1]) {
             groundPatch(pcx + vx * es3 * (plateW / 2 - 0.1), 0.09,
               pcz + vz * es3 * (plateW / 2 - 0.1), plen * 0.42, 0.11,
@@ -1951,7 +1977,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     for (let i = 1; i < path.length - 1; i++) {
       stoneSolid.box(path[i][0], 0.052, path[i][1], 1.66, 0.072, 1.66, 0x87988a,
         Math.PI / 4 + rr(detailR, -0.015, 0.015));
-      groundPatch(path[i][0], 0.092, path[i][1], 0.44, 0.32, 0x92a48a, detailR() * Math.PI);
+      groundPatch(path[i][0], 0.092, path[i][1], 0.36, 0.26, 0x87987c, detailR() * Math.PI); // rebuild 30
       if (!low) { // junction drain grate + damp moss corners
         frame.box(path[i][0], 0.091, path[i][1], 0.52, 0.014, 0.52, 0x2c3830, Math.PI / 4);
         for (const so of [-0.16, 0, 0.16]) {
@@ -2427,9 +2453,9 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     };
     // More, narrower petals in three cupped whorls with a drooping
     // outer ring: a nodding bell silhouette, not a rosette disc.
-    ring(9, headR * 0.44, headR * 1.18, -headR * 0.16, puzzle ? -0.78 : -1.0, petalCol(puzzle ? 1.08 : 0.84));
-    ring(7, headR * 0.26, headR * 0.86, headR * 0.08, puzzle ? -1.08 : -1.24, petalCol(puzzle ? 1.22 : 0.96));
-    ring(5, headR * 0.1, headR * 0.52, headR * 0.28, puzzle ? -1.34 : -1.44, petalCol(puzzle ? 1.38 : 1.04)); // inner cup
+    ring(9, headR * 0.44, headR * 1.18, -headR * 0.16, puzzle ? -0.78 : -1.0, petalCol(puzzle ? 1.16 : 0.84)); // rebuild 30
+    ring(7, headR * 0.26, headR * 0.86, headR * 0.08, puzzle ? -1.08 : -1.24, petalCol(puzzle ? 1.32 : 0.96));
+    ring(5, headR * 0.1, headR * 0.52, headR * 0.28, puzzle ? -1.34 : -1.44, petalCol(puzzle ? 1.48 : 1.04)); // inner cup
     // Two closed side buds on short stalks: cluster, not single disc.
     for (const bs of [-1, 1]) {
       const budPos = V3(x + lean + bs * headR * 1.15, y + h - headR * 0.85, z + bs * headR * 0.4);
@@ -2450,9 +2476,9 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     const centreSink = puzzle ? puzzleCentre : heroCentre;
     centreSink.push(headM.clone().multiply(
       m4(0, headR * (puzzle ? 0.02 : 0.04), 0, 0, 0, 0,
-        headR * (puzzle ? 0.36 : 0.3), headR * (puzzle ? 0.28 : 0.24),
-        headR * (puzzle ? 0.36 : 0.3))),
-    puzzle ? 0xf0bc68 : centreColor);
+        headR * (puzzle ? 0.4 : 0.3), headR * (puzzle ? 0.31 : 0.24),
+        headR * (puzzle ? 0.4 : 0.3))),
+    puzzle ? 0xffc978 : centreColor); // rebuild 30: heart reads at range
     if (puzzle) { // faint halo + drifting motes, one Points draw total
       puzzleGlowPts.push(headPos.clone().add(V3(0, headR * 0.15, 0)));
       for (let i = 0; i < 3; i++) {
@@ -2523,7 +2549,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       }
       if (i % 3 === 0) { // sequence markers, readable not neon
         glowStrip.box(bx + Math.cos(a) * 0.7, 0.05, bz + Math.sin(a) * 0.7,
-          0.2, 0.02, 0.03, PUZZLE_DIM[c.puzzle], -a + Math.PI / 2);
+          0.26, 0.02, 0.03, PUZZLE_DIM[c.puzzle], -a + Math.PI / 2); // rebuild 30
       }
       if (i % 3 === 0) {
         groundPatch(bx + Math.cos(a) * rr(detailR, 0.72, 0.86), 0.03,
@@ -2536,7 +2562,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     registerBed(bx, bz, 0.5, 0.5, 0.14, true);
     // Smaller, taller, nodding landmark bloom: readable by hue and
     // halo, proportioned like a plant instead of a parade float.
-    heroFlower(bx, 0.14, bz, 1.52, 1.2, PUZZLE_COLORS[c.puzzle], 0.44, c.x * 0.7 + c.z, 0xd9c9a3, true);
+    heroFlower(bx, 0.14, bz, 1.58, 1.34, PUZZLE_COLORS[c.puzzle], 0.44, c.x * 0.7 + c.z, 0xd9c9a3, true); // rebuild 30: landmark scale
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + 0.6 + rr(detailR, -0.2, 0.2);
       const rad = rr(detailR, 0.34, 0.46);
@@ -3157,7 +3183,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     const colors = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       const rad = Math.min(1, Math.hypot(pos.getX(i), pos.getY(i)));
-      const v = Math.pow(1 - rad, 2.0) * 0.58;
+      const v = Math.pow(1 - rad, 2.0) * 0.38; // rebuild 30: pool melts, no disc
       colors[i * 3] = v; colors[i * 3 + 1] = v * 0.9; colors[i * 3 + 2] = v * 0.68;
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -3172,7 +3198,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     }
     rayGeos.push({
       geo: rayConeGeo,
-      m: m4(cx - 0.55, 3.0, cz - 1.05, 0.19, 0, 0.1, rx * 0.98, 5.9, rz * 0.98),
+      m: m4(cx - 0.55, 3.0, cz - 1.05, 0.19, 0, 0.1, rx * 0.82, 5.9, rz * 0.82), // rebuild 30: narrower shaft
     });
     if (pool) {
       rayGeos.push({
@@ -3181,7 +3207,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       });
       // Dapple: broken leaf-light pools around the main landing, so
       // the floor light reads filtered through canopy, not one disc.
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 8; i++) { // rebuild 30: sparser dapple
         const a = i * 2.4 + cx;
         const rad = 1.1 + (i % 3) * 0.95;
         rayGeos.push({
@@ -3198,7 +3224,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     }
     // Low: one skylight point light total (hemi/key carry the rest).
     if (!low || cx === 0) {
-      const light = new THREE.PointLight(0xffe0a8, low ? 32 : 34, 22, 1.5); // rebuild 29: stronger key, deeper shade
+      const light = new THREE.PointLight(0xffe0a8, low ? 34 : 38, 20, 1.65); // rebuild 30: harder falloff, real pools
       light.position.set(cx, 5.1, cz);
       group.add(light);
     }
@@ -3208,7 +3234,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   skylight(0, 7.4, 3.6, 2.7, false); // no pool across the door lane
   // Domes merge with the window sheen below (same glass material).
   const godRays = new THREE.Mesh(mergeGeos(rayGeos), new THREE.MeshBasicMaterial({
-    color: 0xffe2ae, vertexColors: true, transparent: true, opacity: 0.075,
+    color: 0xffe2ae, vertexColors: true, transparent: true, opacity: 0.042, // rebuild 30: no centre wash
     blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
   }));
   godRays.castShadow = false;
@@ -3217,14 +3243,14 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   group.add(godRays);
   animated.push({ obj: godRays, kind: 'flow', phase: 2.6, baseY: 0 });
   const pondLight = new THREE.PointLight(0x8ec8ae, 6, 11, 1.7);
-  group.add(new THREE.AmbientLight(0xbcc9a2, 0.155)); // rebuild 29: shade stays shade
+  group.add(new THREE.HemisphereLight(0xd8e4c0, 0x2e4028, 0.3)); // rebuild 30: sky/ground modelling, no flat olive ambient
   pondLight.position.set(pondX, 2.4, pondZ);
   if (!low) group.add(pondLight);
 
   /* ---- greenhouse windows: sky backdrop, tidy top silhouettes ------ */
   const windowWall = (side: number): void => {
     skyGeos.push({
-      geo: gradientGeo(15.5, 4.4, 0xf6f0c8, 0x94b87a, 0x3a5c40),
+      geo: gradientGeo(15.5, 4.4, 0xeceabd, 0x82a86c, 0x2e4e36), // rebuild 30
       m: m4(side * 16.98, 3.15, -3.2, 0, side > 0 ? -Math.PI / 2 : Math.PI / 2, 0, 1, 1, 1),
     });
     sheenGeos.push({
@@ -3559,9 +3585,9 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       frame.push(dLocal(m4(0, 1.92, -0.02, 0, 0, 0, 1.86, 1.06, 0.2)), 0x2f3a34);
       frame.push(dLocal(m4(0, 1.92, 0.055, 0, 0, 0, 1.74, 0.94, 0.05)), 0x16211b);
       // Triptych panes: side panes yawed in, centre proud + tilted.
-      pushScreen(dLocal(m4(-0.575, 1.92, 0.085, -0.03, 0.17, 0, 0.53, 0.86, 1)), 0.015, 0.355);
-      pushScreen(dLocal(m4(0, 1.93, 0.115, -0.055, 0, 0, 0.56, 0.88, 1)), 0.372, 0.628);
-      pushScreen(dLocal(m4(0.575, 1.92, 0.085, -0.03, -0.17, 0, 0.53, 0.86, 1)), 0.645, 0.985);
+      pushScreen(dLocal(m4(-0.575, 1.92, 0.085, -0.03, 0.22, 0, 0.53, 0.86, 1)), 0.015, 0.355); // rebuild 30
+      pushScreen(dLocal(m4(0, 1.93, 0.115, -0.09, 0, 0, 0.56, 0.88, 1)), 0.372, 0.628);
+      pushScreen(dLocal(m4(0.575, 1.92, 0.085, -0.03, -0.22, 0, 0.53, 0.86, 1)), 0.645, 0.985);
       // Mullion posts + outer cheeks proud of the glass.
       for (const sx of [-0.295, 0.295]) {
         frame.push(dLocal(m4(sx, 1.92, 0.13, 0, 0, 0, 0.055, 0.96, 0.09)), 0x35423a);
@@ -3645,15 +3671,16 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   }
   const grassCollector = new Collector();
   if (low) grassCollector.keep = 0.45;
-  const grassPalette = [0x3a6242, 0x466e48, 0x507a4c, 0x3e6846, 0x587e52];
+  const grassPalette = [0x33573a, 0x3d653f, 0x466f44, 0x38603e, 0x4c7448]; // rebuild 30
   for (const s of grasses) {
-    // Three short, near-upright blades per tuft (rebuild 19 denser
+    // Four short, near-upright blades per tuft (rebuild 30 widened:
+    // cone radius x 0.36 scale was a 9 mm needle spike)
     // groundcover): reads as living soil cover, not spikes spearing
     // sideways through a planter wall.
-    for (let b = 0; b < 3; b++) {
+    for (let b = 0; b < 4; b++) {
       grassCollector.push(m4(s.x + rr(r, -0.09, 0.09), s.y, s.z + rr(r, -0.09, 0.09),
         rr(r, -0.26, 0.26), r() * Math.PI, rr(r, -0.26, 0.26),
-        s.s * 0.36, s.s * rr(r, 0.26, 0.46), s.s * 0.36),
+        s.s * 1.35, s.s * rr(r, 0.3, 0.5), s.s * 1.35), // rebuild 30: blade, not needle
       grassPalette[Math.floor(r() * grassPalette.length)]);
     }
   }
@@ -3692,8 +3719,8 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     puzzleGlowPts.forEach((pt, i) => { gp[i * 3] = pt.x; gp[i * 3 + 1] = pt.y; gp[i * 3 + 2] = pt.z; });
     glowGeo.setAttribute('position', new THREE.BufferAttribute(gp, 3));
     const halo = new THREE.Points(glowGeo, new THREE.PointsMaterial({
-      color: 0xffd9a0, size: 0.72, map: dotSprite(), alphaTest: 0.01,
-      transparent: true, opacity: 0.22, depthWrite: false,
+      color: 0xffd9a0, size: 0.85, map: dotSprite(), alphaTest: 0.01, // rebuild 30
+      transparent: true, opacity: 0.27, depthWrite: false,
       blending: THREE.AdditiveBlending, sizeAttenuation: true,
     }));
     halo.castShadow = false; halo.renderOrder = 6;
@@ -3740,7 +3767,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   // no scroll; a faint brightness pulse sells the live screen.
   screenMesh.onBeforeRender = () => {
     const t = performance.now() / 1000;
-    const v = 0.84 + Math.sin(t * 2.2) * 0.05;
+    const v = 0.74 + Math.sin(t * 2.2) * 0.04; // rebuild 30: seated in housing, not poster-bright
     screenMat.color.setRGB(v, v, v);
   };
   const skyMesh = new THREE.Mesh(mergeGeos(skyGeos), gradientMat());

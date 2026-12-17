@@ -52,7 +52,7 @@ try{
  const lookAfterDrag=await host.evaluate(()=>window.__TFF_TEST__.getPlayer());
  console.log('DRAG_LOOK',lookBefore,lookAfterDrag);
  if(Math.abs(lookAfterDrag.yaw-lookBefore.yaw)<.1||Math.abs(lookAfterDrag.pitch-lookBefore.pitch)<.03)throw new Error('drag look did not change yaw/pitch');
- await host.click('#look-prompt');await sleep(500);
+ if(!lookAfterDrag.pointerLocked)await host.click('#look-prompt');await sleep(500);
  const lockState=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),player:window.__TFF_TEST__.getPlayer(),metrics:window.__TFF_TEST__.metrics()}));
  console.log('POINTER_LOCK',JSON.stringify(lockState));
  if(lockState.locked){const yaw0=lockState.player.yaw;await host.mouse.move(240,135);await host.mouse.move(340,105,{steps:8});await sleep(250);const yaw1=(await host.evaluate(()=>window.__TFF_TEST__.getPlayer())).yaw;console.log('POINTER_LOCK_LOOK',yaw0,yaw1);if(Math.abs(yaw1-yaw0)<.03)throw new Error('pointer lock mouse look did not change yaw')}
@@ -73,7 +73,17 @@ try{
    await host.click('#modal-close');await sleep(400);
    ui=await host.evaluate(()=>({pause:!document.querySelector('#pause').classList.contains('hidden'),modal:!document.querySelector('#modal').classList.contains('hidden')}));
    console.log('SETTINGS_BACK_TO_PAUSE',JSON.stringify(ui));if(!ui.pause||ui.modal)throw new Error('closing settings did not return to pause');
-   await host.click('#resume-btn');await sleep(700);
+   await host.click('#resume-btn');await host.waitForFunction(()=>Boolean(document.pointerLockElement),null,{timeout:6000}).catch(()=>{});await sleep(300);
+   ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden'),prompt:!document.querySelector('#look-prompt').classList.contains('hidden')}));
+   console.log('RESUME_RELOCK',JSON.stringify(ui));if(!ui.locked||ui.pause||ui.prompt)throw new Error('resume did not re-lock pointer/hide cursor');
+   const autoSim=await host.evaluate(()=>{const app=window.__TFF_TEST__.app;app.settings.quality='auto';app.autoScale=1.15;app.autoTier=0;const r=window.__TFF_TEST__.simulateFrameMs(250);app.settings.quality='low';app.resize();return r});
+   console.log('AUTO_LOW_FPS_SIM',JSON.stringify(autoSim));if(autoSim.autoTier<2||autoSim.renderScale>.9)throw new Error('auto quality did not drop fast on low FPS simulation');
+   await host.evaluate(()=>window.__TFF_TEST__.app.openTerminal('ch1-host-keypad'));await sleep(400);
+   await host.evaluate(()=>{const btns=[...document.querySelectorAll('#terminal-actions button')];btns[btns.length-1].click()});
+   await host.waitForFunction(()=>document.querySelector('#terminal').classList.contains('hidden'),null,{timeout:6000});
+   await host.waitForFunction(()=>Boolean(document.pointerLockElement),null,{timeout:6000}).catch(()=>{});await sleep(300);
+   ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),terminal:!document.querySelector('#terminal').classList.contains('hidden'),prompt:!document.querySelector('#look-prompt').classList.contains('hidden')}));
+   console.log('KEYPAD_CLOSE_RELOCK',JSON.stringify(ui));if(!ui.locked||ui.terminal||ui.prompt)throw new Error('keypad close did not re-lock pointer');
  }
  const before=await host.evaluate(()=>window.__TFF_TEST__.getPlayer());
  await host.keyboard.down('w');

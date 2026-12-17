@@ -4,6 +4,7 @@ import {
   Collector, mergeParts, mat4, archBandGeo, torusGeo, cylGeo, taperedBoxGeo,
   panelInsetGeo, boltGeo, softGlowMat, ringGeo,
   UNIT_BOX, UNIT_CYL, UNIT_CONE, UNIT_SPHERE, UNIT_CIRCLE, UNIT_PLANE, UNIT_TORUS, UNIT_OCT,
+  UNIT_CYL_HI, UNIT_SPHERE_HI, UNIT_CONE_HI,
   UNIT_BEVEL_BOX,
   type V3, type Xf,
 } from './kit';
@@ -1832,10 +1833,11 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
   const silMid = std(0x201c1a, 0.95, 0);
   const silNear = std(0x100e0c, 0.95, 0);
   for (const side of [-1, 1]) {
-    // far ridge: three stepped slabs descending to the axis
-    for (let i = 0; i < 3; i++)
-      col.box(silFar, side * (6.4 - i * 1.5), 0.75 - i * 0.22, 10.96,
-        2.2, 1.5 - i * 0.44, 0.06, [0, 0, -side * 0.1], false);
+    // far ridge (rebuild 30): irregular tapered peaks descending
+    // to the axis, not three rotated slabs with straight edges.
+    for (const [rx, rh, rw] of [[6.6, 1.65, 1.5], [5.2, 1.15, 1.25], [3.9, 0.8, 1.05]] as const)
+      col.add(taperedBoxGeo(rw * 0.18, rw, rh, 0.12), silFar,
+        mat4(side * rx, rh / 2 - 0.06, 10.96, [0, 0, side * 0.05]), false);
     // mid towers: tapered shafts with setback crowns + antenna masts
     col.add(taperedBoxGeo(0.5, 0.72, 3.6, 0.3), silMid, mat4(side * 6.1, 1.8, 10.92), false);
     col.box(silMid, side * 6.1, 3.72, 10.92, 0.62, 0.24, 0.12, ZERO, false);
@@ -1898,9 +1900,18 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
     [1.28, 1.1], [1.48, 0.86], [1.62, 1.22],
   ];
   for (const [px, ph] of pineX) {
+    // Rebuild 30 layered canopy: three offset smooth cones +
+    // a warm rim cone shifted toward the sun, so the skyline is
+    // foliage mass with a lit edge, not flat triangles on glass.
     col.cyl(silNear, px, 0.92 + ph * 0.18, 10.54, 0.016, ph * 0.36, ZERO, false);
-    col.cone(silNear, px, 0.92 + ph * 0.62, 10.54, ph * 0.17, ph * 0.85, ZERO, false);
-    col.cone(silNear, px, 0.92 + ph * 0.88, 10.54, ph * 0.11, ph * 0.55, ZERO, false);
+    col.add(UNIT_CONE_HI, silNear, mat4(px, 0.92 + ph * 0.52, 10.54, ZERO,
+      [ph * 0.19, ph * 0.72, ph * 0.1]), false);
+    col.add(UNIT_CONE_HI, silNear, mat4(px + ph * 0.05, 0.92 + ph * 0.76, 10.535, ZERO,
+      [ph * 0.14, ph * 0.6, ph * 0.08]), false);
+    col.add(UNIT_CONE_HI, silNear, mat4(px - ph * 0.03, 0.92 + ph * 0.97, 10.53, ZERO,
+      [ph * 0.09, ph * 0.44, ph * 0.06]), false);
+    col.add(UNIT_CONE_HI, std(0x6e4028, 0.95, 0), mat4(px + ph * 0.09, 0.92 + ph * 0.8, 10.545, ZERO,
+      [ph * 0.07, ph * 0.5, ph * 0.04]), false);
   }
   // Glazing depth system (rebuild 27): the side openings are a
   // real sandwich, not a flat grid over orange — rear amber-tinted
@@ -1965,8 +1976,15 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
     // the lower corners - glass, trees and skyline separate.
     for (const [tx, th] of [[3.0, 1.5], [3.45, 1.05], [5.35, 1.35], [5.75, 0.95]] as const) {
       col.cyl(silNear, side * tx, th * 0.22, 10.72, 0.03, th * 0.44, ZERO, false);
-      col.cone(silNear, side * tx, th * 0.62, 10.72, th * 0.2, th * 0.85, ZERO, false);
-      col.cone(silNear, side * tx, th * 0.92, 10.72, th * 0.13, th * 0.6, ZERO, false);
+      col.add(UNIT_CONE_HI, silNear, mat4(side * tx, th * 0.54, 10.72, ZERO,
+        [th * 0.22, th * 0.78, th * 0.14]), false);
+      col.add(UNIT_CONE_HI, silNear, mat4(side * tx + side * th * 0.05, th * 0.8, 10.71, ZERO,
+        [th * 0.16, th * 0.64, th * 0.1]), false);
+      col.add(UNIT_CONE_HI, silNear, mat4(side * tx - side * th * 0.03, th * 1.0, 10.7, ZERO,
+        [th * 0.1, th * 0.46, th * 0.07]), false);
+      col.add(UNIT_CONE_HI, std(0x6e4028, 0.95, 0),
+        mat4(side * tx - side * th * 0.1, th * 0.84, 10.725, ZERO,
+          [th * 0.08, th * 0.52, th * 0.05]), false);
     }
     for (const [dx, dy, dl] of [[3.3, 3.4, 1.6], [4.6, 2.9, 1.2], [5.5, 3.8, 1.9]] as const)
       col.plane(frostMat, side * dx, dy, 10.485, 0.045, dl, ZERO, false); // condensation drip
@@ -1988,7 +2006,7 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
     for (const cx of [3.1, 4.14, 5.18])
       col.add(ringGeo(0.055, 0.016), iron, mat4(side * cx, 0.9, 10.3, [0, Math.PI / 2, 0]), false);
     col.cyl(bronzeDark, side * 4.14, 0.9, 10.16, 0.035, 0.24, [Math.PI / 2, 0, 0], false);
-    col.add(ringGeo(0.13, 0.02), std(0x8a4a3e, 0.55, 0.45), mat4(side * 4.14, 0.9, 10.02), false);
+    col.add(RING_GEO, std(0x8a4a3e, 0.55, 0.45), mat4(side * 4.14, 0.9, 10.02, ZERO, [0.26, 0.26, 0.45]), false);
     for (let i = 0; i < 3; i++)
       col.box(std(0x8a4a3e, 0.55, 0.45), side * 4.14, 0.9, 10.02, 0.25, 0.028, 0.028,
         [0, 0, i * Math.PI / 3], false);
@@ -2030,6 +2048,19 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
   for (const y of [1.4, 3.6])
     col.plane(glassShadow, 0, y - 0.12, 10.47, 3.4, 0.15, ZERO, false);     // rail shadows
   col.plane(reflectCool, 0, 2.5, 10.42, 0.07, 3.4, ZERO, false);            // meeting-stile edge light
+  // Dawn god-rays (rebuild 30): three soft additive wedges
+  // slanting from the sun through the arch into the hall, so
+  // the light has volume between glass and relic. Very low
+  // opacity, depthWrite off - atmosphere, not geometry.
+  for (const [rx, ry, rz, rw, rl, op] of [
+    [0.9, 3.1, 9.4, 1.5, 5.2, 0.1], [-0.7, 2.7, 9.0, 1.0, 4.6, 0.07],
+    [2.2, 2.9, 9.2, 0.8, 4.2, 0.06],
+  ] as const) {
+    const ray = mesh(UNIT_PLANE, softGlowMat(0xffa050, op), rx, ry, rz, rw, rl, 1);
+    ray.rotation.set(0.62, 0, 0.18);
+    ray.castShadow = false; ray.receiveShadow = false;
+    g.add(ray);
+  }
   // Stepped deep reveal framing the whole dawn window: three nested
   // frames stepping toward the viewer (concrete -> steel -> bronze
   // pinstripe), each throwing its own shadow line.
@@ -2089,7 +2120,8 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
     col.bevelBox(steelDark, side * 5.32, 1.85, pz, 0.3, 1.05, 0.78, ZERO, false);
     for (let i = 0; i < 3; i++)
       col.box(bronze, side * 5.32, 1.55 + i * 0.32, pz, 0.34, 0.05, 0.82, ZERO, false);
-    col.cyl(steel, side * 5.32, 4.42, pz, 0.17, 0.12, [0, 0, Math.PI / 2], false); // sheave
+    col.add(UNIT_CYL_HI, steel, mat4(side * 5.32, 4.42, pz, [0, 0, Math.PI / 2], [0.17, 0.12, 0.17]), false); // sheave, smooth
+    col.add(RING_GEO, iron, mat4(side * 5.32, 4.42, pz, [0, Math.PI / 2, 0], [0.34, 0.34, 0.5]), false); // sheave groove
     col.segment(steelDark, [side * 5.32, 2.4, pz], [side * 5.32, 4.42, pz], 0.022, false);
     col.segment(steelDark, [side * 5.32, 4.55, pz], [side * 4.55, 4.95, pz], 0.022, false);
     // warm light edge on the inner-front corner, leading the eye up the arch
@@ -2319,8 +2351,8 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
           postList.push({ p: [side * sx, top + 0.46, 5.0 + i * 0.46], s: [0.065, 0.95, 0.065] });
       }
       // Handrail + mid rail, parallel to the flight.
-      col.cyl(steel, side * sx, 1.92, 7.25, 0.055, 5.15, [1.326, 0, 0], false);
-      col.cyl(steelDark, side * sx, 1.5, 7.25, 0.03, 5.15, [1.326, 0, 0], false);
+      col.add(UNIT_CYL_HI, steel, mat4(side * sx, 1.92, 7.25, [1.326, 0, 0], [0.055, 5.15, 0.055]), false);
+      col.add(UNIT_CYL_HI, steelDark, mat4(side * sx, 1.5, 7.25, [1.326, 0, 0], [0.03, 5.15, 0.03]), false);
       // Newel posts with bronze caps at foot and head of the flight.
       for (const [nz, ny] of [[4.72, 0.55], [9.42, 1.72]] as const) {
         col.bevelBox(steelDark, side * sx, ny, nz, 0.14, 1.1, 0.14, ZERO, false);
@@ -2334,7 +2366,7 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
       postList.push({ p: [side * 4.95, 1.85, pz], s: [0.065, 0.95, 0.065] });
     for (let i = 0; i < 5; i++)
       balusterList.push({ p: [side * 4.95, 1.8, 9.28 + i * 0.2], s: [0.032, 0.84, 0.032] });
-    col.cyl(steel, side * 4.95, 2.34, 9.68, 0.055, 1.15, [Math.PI / 2, 0, 0], false);
+    col.add(UNIT_CYL_HI, steel, mat4(side * 4.95, 2.34, 9.68, [Math.PI / 2, 0, 0], [0.055, 1.15, 0.055]), false);
     col.cyl(steelDark, side * 4.95, 1.94, 9.68, 0.03, 1.15, [Math.PI / 2, 0, 0], false);
     col.cyl(steel, side * 4.35, 2.34, 10.16, 0.05, 1.25, [0, 0, Math.PI / 2], false);
     shadows.push({ p: [side * 3.55, 0, 7.3], s: [1.8, 2.9, 1] });
@@ -2407,8 +2439,11 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
   // door leaf; sunrise reads through the open centre. Heart centre
   // follows environment.ts: x -0.46, scale 0.66, heart y ~1.64.
   const heartC: V3 = [-0.46, 1.64, 7];
-  col.add(torusGeo(0.4, 0.035), bronze, mat4(heartC[0], 1.34, 7, [Math.PI / 2, 0, 0]), false);
-  col.add(torusGeo(0.3, 0.022), wornLight, mat4(heartC[0], 1.38, 7, [Math.PI / 2, 0, 0]), false);
+  // Rebuild 30 smooth machined cradle rings (8x28 torus scaled,
+  // not the 4x20 faceted unit) with a dark shadow ring beneath.
+  col.add(RING_GEO, bronze, mat4(heartC[0], 1.34, 7, [Math.PI / 2, 0, 0], [0.8, 0.8, 0.8]), false);
+  col.add(RING_GEO, wornLight, mat4(heartC[0], 1.385, 7, [Math.PI / 2, 0, 0], [0.6, 0.6, 0.5]), false);
+  col.add(RING_GEO, iron, mat4(heartC[0], 1.3, 7, [Math.PI / 2, 0, 0], [0.84, 0.84, 0.6]), false);
   for (let i = 0; i < 6; i++) { // cradle index blocks, bronze on steel
     const a = i / 6 * Math.PI * 2 + 0.4;
     col.box(i % 2 ? steel : bronze, heartC[0] + Math.cos(a) * 0.4, 1.34, 7 + Math.sin(a) * 0.4,
@@ -2471,6 +2506,11 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
   // Machinery drum on the pedestal top under the heart: octagonal
   // iron housing, bolt circle, dim socket ring the cradle rises from.
   col.add(UNIT_OCT, steelDark, mat4(0, 1.16, 7, ZERO, [0.56, 0.14, 0.56]), false);
+  // Rebuild 30 stepped circular drum over the octagon: smooth
+  // turned plinth rings the cradle rises from, bronze inlay line.
+  col.add(UNIT_CYL_HI, cladSteel, mat4(0, 1.24, 7, ZERO, [0.5, 0.07, 0.5]), false);
+  col.add(UNIT_CYL_HI, steelDark, mat4(0, 1.29, 7, ZERO, [0.42, 0.06, 0.42]), false);
+  col.add(RING_GEO, bronze, mat4(0, 1.325, 7, [Math.PI / 2, 0, 0], [0.76, 0.76, 0.45]), false);
   col.add(torusGeo(0.44, 0.032), bronze, mat4(0, 1.25, 7, [Math.PI / 2, 0, 0]), false);
   col.add(torusGeo(0.34, 0.02), glowMat(accent, 0.28), mat4(0, 1.26, 7, [Math.PI / 2, 0, 0]), false);
   for (let i = 0; i < 8; i++) {

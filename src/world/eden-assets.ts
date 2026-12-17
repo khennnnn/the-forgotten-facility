@@ -44,7 +44,7 @@ function load(url: string, rx: number, ry: number, srgb: boolean,
   const tex = loader.load(url, (t) => { cache.set(key, t); waiters.forEach((w) => w(t)); });
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(rx, ry);
-  tex.anisotropy = 8;
+  tex.anisotropy = 16; // rebuild 30: grazing-angle floor/bark stays sharp
   if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
   void tex;
 }
@@ -68,7 +68,7 @@ export function applyEdenPbr(mat: THREE.MeshStandardMaterial, set: EdenSet,
 export function applyEdenFern(mat: THREE.MeshStandardMaterial): void {
   load(fernFrond, 1, 1, true, (t) => {
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-    mat.map = t; mat.alphaTest = 0.3; mat.needsUpdate = true; // rebuild 27: fuller fronds, groundcover mass
+    mat.map = t; mat.alphaTest = 0.36; mat.needsUpdate = true; // rebuild 30: crisper frond edge, less halo
   });
 }
 
@@ -84,6 +84,6 @@ export function applyEdenFern(mat: THREE.MeshStandardMaterial): void {
 export function applyEdenLeafSpray(mat: THREE.MeshStandardMaterial): void {
   load(leafSpray, 1, 1, true, (t) => {
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-    mat.map = t; mat.alphaTest = 0.3; mat.needsUpdate = true; // rebuild 27 perf: fewer/bigger cards, fuller alpha coverage
+    mat.map = t; mat.alphaTest = 0.38; mat.needsUpdate = true; // rebuild 30: leaflets resolve, heart fills gaps
   });
 }

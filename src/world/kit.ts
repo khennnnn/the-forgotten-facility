@@ -33,6 +33,15 @@ export const UNIT_TORUS = new THREE.TorusGeometry(1, 0.02, 4, 20);
 /** Heavier unit ring (tube 0.055r) for gyro/drive rings that must read as
  *  machined metal, not wire. Scale [r, r, 1] like UNIT_TORUS. */
 export const UNIT_TORUS_THICK = new THREE.TorusGeometry(1, 0.055, 5, 24);
+// Rebuild 30 hero units: the 9-seg cylinder / 8x6 sphere read as
+// octagonal Lego at panel/console close-up (gauge faces, filter
+// vessels, glass domes, knobs). Hero parts only use these smooth
+// units; the thousands of pipes/segments keep the cheap units, so
+// the triangle cost lands only where the eye is close. Low maps
+// them back to the coarse units in lowGeo below.
+export const UNIT_CYL_HI = new THREE.CylinderGeometry(1, 1, 1, 16);
+export const UNIT_SPHERE_HI = new THREE.SphereGeometry(1, 14, 10);
+export const UNIT_CONE_HI = new THREE.ConeGeometry(1, 1, 14);
 
 /**
  * Low-detail mode (quality 'low', or Auto on a software renderer):
@@ -65,6 +74,9 @@ function lowGeo(geo: THREE.BufferGeometry): THREE.BufferGeometry {
     LOW_GEO.set(UNIT_TORUS, UNIT_TORUS_LOW);
     LOW_GEO.set(UNIT_TORUS_THICK, UNIT_TORUS_THICK_LOW);
     LOW_GEO.set(UNIT_BEVEL_BOX, UNIT_BOX);
+    LOW_GEO.set(UNIT_CYL_HI, UNIT_CYL_LOW);
+    LOW_GEO.set(UNIT_SPHERE_HI, UNIT_SPHERE_LOW);
+    LOW_GEO.set(UNIT_CONE_HI, UNIT_CONE_LOW);
   }
   return LOW_GEO.get(geo) ?? geo;
 }
@@ -830,7 +842,7 @@ export function panelFrameGeo(w: number, h: number, depth = 0.07, rail = 0.09, v
     { geo: UNIT_BOX, color: 0x4c5652, matrix: mat4(w / 2 - rail / 2, 0, 0, ZERO, [rail, h, depth]) },
     { geo: UNIT_BOX, color: 0x454f48, matrix: mat4(0, -h / 2 - rail * 0.3, depth * 0.5, ZERO, [w * 1.01, rail * 0.72, depth * 2.7]) },
   ]));
-  return cachedGeo(`pframe29:${w}:${h}:${depth}:${rail}:${variant}`, () => {
+  return cachedGeo(`pframe30:${w}:${h}:${depth}:${rail}:${variant}`, () => {
     const frameRingGeo = (rw: number, rh: number, rRail: number, rDepth: number) => {
       const cut = Math.min(Math.min(rw, rh) * 0.11, 0.16);
       const ring = (hw: number, hh: number, c: number) => {
@@ -1015,7 +1027,7 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
     ];
     return mergeParts(parts);
   });
-  return cachedGeo(`pinset29:${w}:${h}:${depth}:${v}`, () => {
+  return cachedGeo(`pinset30:${w}:${h}:${depth}:${v}`, () => {
     type Part = { geo: THREE.BufferGeometry; matrix: THREE.Matrix4; color: number };
     // Rebuild 28 palette: blue-grey steel, not flat olive (audit).
     // Slab/field/recess separated by full value steps; warmth only
@@ -1102,10 +1114,10 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
       // 28): sky-reflection crown sinking to near-black foot, so
       // the pane has optical depth before traces/reflections layer.
       parts.push({ geo: gradQuadGeo(sw - bw * 1.7, sh - bw * 1.7, 0x24505c, 0x08161c),
-        color: 0xffffff, matrix: mat4(cx, cy, depth * 0.84) });
+        color: 0xffffff, matrix: mat4(cx, cy, depth * 0.76) }); // rebuild30 glass set deeper
       // bezel cast shadow across the glass head + foot bounce
-      flat(cx, cy + sh / 2 - bw * 1.7, depth * 0.87, sw - bw * 1.8, sh * 0.1, ZERO, 0x0a1214);
-      flat(cx, cy - sh / 2 + bw * 1.6, depth * 0.87, sw - bw * 1.8, sh * 0.06, ZERO, 0x2c4a4e);
+      flat(cx, cy + sh / 2 - bw * 1.7, depth * 0.79, sw - bw * 1.8, sh * 0.1, ZERO, 0x0a1214);
+      flat(cx, cy - sh / 2 + bw * 1.6, depth * 0.79, sw - bw * 1.8, sh * 0.06, ZERO, 0x2c4a4e);
       const traces: [number, number, number, number][] = [
         [0.3, 0.62, TRACE, 1.7], [0.02, 0.44, TRACE, 4.1], [-0.26, 0.55, AMBER, 2.6]];
       for (const [ty, tl, tc, seed] of traces) {
@@ -1115,7 +1127,7 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
           const ny = cy + sh * ty + Math.sin(seed + i * 1.35) * sh * 0.07
             * (i === 3 ? 1.7 : 1);
           const mx = x0 + len * (i + 0.5) / segs, my = (py + ny) / 2;
-          flat(mx, my, depth * 0.9, len / segs * 1.15,
+          flat(mx, my, depth * 0.82, len / segs * 1.15,
             Math.max(0.01, sh * 0.04),
             [0, 0, Math.atan2(ny - py, len / segs)], tc);
           py = ny;
@@ -1151,28 +1163,30 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
         color: 0xffffff, matrix: mat4(cx, cy, depth * 0.64) });                     // socket shadow
       parts.push({ geo: cylGeo(r * 0.98, r * 1.1, depth * 0.95, 12),
         color: 0x39423e, matrix: mat4(cx, cy, depth * 0.82, [Math.PI / 2, 0, 0]) }); // can
-      parts.push({ geo: torusGeo(r * 1.02, r * 0.15), color: 0x20282a,
-        matrix: mat4(cx, cy, depth * 1.24) });                                       // outer bezel
-      parts.push({ geo: torusGeo(r * 0.93, r * 0.13), color: 0xb4c0c2,
-        matrix: mat4(cx, cy, depth * 1.36) });                                       // worn lip
+      parts.push({ geo: torusGeo(r * 1.02, r * 0.17), color: 0x20282a,
+        matrix: mat4(cx, cy, depth * 1.3) });                                        // outer bezel
+      parts.push({ geo: torusGeo(r * 0.93, r * 0.15), color: 0xb4c0c2,
+        matrix: mat4(cx, cy, depth * 1.44) });                                       // worn lip, proud
+      parts.push({ geo: torusGeo(r * 0.86, r * 0.07), color: 0x141a16,
+        matrix: mat4(cx, cy, depth * 1.32) });                                       // inner shadow ring
       parts.push({ geo: flatRingGeo(r * 0.82, r * 0.9), color: 0x141a16,
         matrix: mat4(cx, cy, depth * 1.26) });                                       // gasket print
-      parts.push({ geo: gradDiscGeo(r * 0.88, 0xd4c8a6, 0x6e6046, 0.42),
-        color: 0xffffff, matrix: mat4(cx, cy, depth * 1.14) });                     // dial, shaded
+      parts.push({ geo: gradDiscGeo(r * 0.88, 0xc9bb98, 0x77694e, 0.42),
+        color: 0xffffff, matrix: mat4(cx, cy, depth * 1.04) });                     // dial, deep recess (rebuild30)
       parts.push({ geo: flatRingGeo(r * 0.66, r * 0.7), color: 0x7a7260,
-        matrix: mat4(cx, cy, depth * 1.18) });                                       // printed scale ring
+        matrix: mat4(cx, cy, depth * 1.08) });                                       // printed scale ring
       parts.push({ geo: flatRingGeo(r * 0.62, r * 0.87, 2.1, Math.PI / 2 - 1.05),
-        color: 0x33291a, matrix: mat4(cx, cy, depth * 1.2) });                       // bezel shadow crescent
+        color: 0x33291a, matrix: mat4(cx, cy, depth * 1.1) });                       // bezel shadow crescent
       parts.push({ geo: flatRingGeo(r * 0.74, r * 0.87, 1.5, -Math.PI / 2 - 0.75),
-        color: 0xe8e0c8, matrix: mat4(cx, cy, depth * 1.165) });                     // foot bounce
+        color: 0xe8e0c8, matrix: mat4(cx, cy, depth * 1.065) });                     // foot bounce
       for (let i = 0; i <= 10; i++) {
         const a = Math.PI * (0.84 - i * 0.168), major = i % 5 === 0 || i === 10;
         flat(cx + Math.cos(a) * r * 0.74, cy + Math.sin(a) * r * 0.74,
-          depth * 1.2, r * (major ? 0.2 : 0.11), r * (major ? 0.06 : 0.04),
+          depth * 1.1, r * (major ? 0.2 : 0.11), r * (major ? 0.06 : 0.04),
           [0, 0, a], i >= 9 ? 0x9a3a2a : RECESS);
       }
       parts.push({ geo: flatRingGeo(r * 0.76, r * 0.83, 0.62, -0.28), color: 0x9a3a2a,
-        matrix: mat4(cx, cy, depth * 1.19) });                                       // danger arc print
+        matrix: mat4(cx, cy, depth * 1.09) });                                       // danger arc print
       // tapered needle + counterweight tail + domed hub
       parts.push({ geo: cylGeo(r * 0.015, r * 0.055, r * 0.82, 6), color: 0x9a3a2a,
         matrix: mat4(cx + Math.cos(needle) * r * 0.34, cy + Math.sin(needle) * r * 0.34,
@@ -1181,7 +1195,7 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
         depth * 1.3, r * 0.3, r * 0.11, [0, 0, needle], RECESS);
       // needle cast shadow on the dial (offset print, rebuild 28)
       flat(cx + Math.cos(needle) * r * 0.36 + r * 0.05, cy + Math.sin(needle) * r * 0.36 - r * 0.07,
-        depth * 1.19, r * 0.8, r * 0.07, [0, 0, needle], 0x8a7f68);
+        depth * 1.09, r * 0.8, r * 0.07, [0, 0, needle], 0x8a7f68);
       parts.push({ geo: cylGeo(r * 0.15, r * 0.17, depth * 0.34, 10), color: 0x22282a,
         matrix: mat4(cx, cy, depth * 1.34, [Math.PI / 2, 0, 0]) });                  // hub
       parts.push({ geo: gradDiscGeo(r * 0.13, 0x9aa6a8, 0x39423e, 0.8),
@@ -1203,7 +1217,7 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
       parts.push({ geo: flatRingGeo(r * 0.8, r * 0.88, 1.3, -2.2), color: 0x4a4234,
         matrix: mat4(cx, cy, depth * 1.4) });
       parts.push({ geo: flatRingGeo(r * 0.2, r * 0.24), color: 0x7a7260,
-        matrix: mat4(cx, cy, depth * 1.21) });
+        matrix: mat4(cx, cy, depth * 1.11) });
       for (const sa of [0.5, 2.6, 4.7]) {
         const sx2 = cx + Math.cos(sa) * r * 0.97, sy2 = cy + Math.sin(sa) * r * 0.97;
         parts.push({ geo: gradDiscGeo(r * 0.085, 0xb4c0c2, 0x39423e, 0.7),
@@ -1250,7 +1264,7 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
         const by = cy + vh / 2 - (i + 0.5) * (vh / blades);
         const dust = i / Math.max(1, blades - 1);
         const tone = i === 0 ? STEEL : dust > 0.66 ? 0x565e58 : 0x707a74;
-        box(cx, by, depth * 0.88, vw * 0.94, vh / blades * 0.56, 0.016,
+        box(cx, by, depth * 0.88, vw * 0.94, vh / blades * 0.56, 0.03,
           [0.72, 0, 0], tone);                                               // blade
         flat(cx, by - vh / blades * 0.24, depth * 0.97, vw * 0.94, 0.018,
           [0.2, 0, 0], i === 0 ? WORN : 0x8d979c);                           // folded lip highlight
@@ -1263,7 +1277,7 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
       // centre mullion with worn edge in front - three real layers.
       for (let i = 0; i < blades; i++) {
         const by = cy + vh / 2 - i * (vh / blades);
-        box(cx, by, depth * 0.64, vw * 0.92, vh / blades * 0.5, 0.012, [0.72, 0, 0], 0x1c2420);
+        box(cx, by, depth * 0.64, vw * 0.92, vh / blades * 0.5, 0.022, [0.72, 0, 0], 0x1c2420);
       }
       for (const fx of [-0.32, 0, 0.32])
         box(cx + vw * fx, cy, depth * 0.58, 0.012, vh * 0.94, 0.01, ZERO, 0x2c3632);
@@ -1306,20 +1320,32 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
         matrix: mat4(cx, cy - hh * 0.3, depth * 0.82, [0, 0, Math.PI / 2]) });
       parts.push({ geo: cylGeo(0.011, 0.011, len * 0.88, 6), color: COPPER,
         matrix: mat4(cx, cy - hh * 0.16, depth * 0.86, [0, 0, Math.PI / 2]) });
+      // Continuous pivot rail the levers hang from (rebuild 30).
+      parts.push({ geo: cylGeo(0.014, 0.014, len * 0.94, 8), color: STEEL,
+        matrix: mat4(cx, cy, depth * 0.94, [0, 0, Math.PI / 2]) });
       const groups = [[3, 0.06], [2, 0.38], [4, 0.6], [1, 0.92]] as const;
       let gi = 0;
       for (const [count, at] of groups) {
-        if ((gi + v) % 4 === 3) { // blank cover length instead of levers
-          box(cx - len / 2 + len * at, cy, depth * 0.8, len * 0.13, hh * 0.78,
-            depth * 0.22, ZERO, 0x4c5652);
+        if ((gi + v) % 4 === 3) { // blank cover: finger recess, screws, worn arris
+          const bx = cx - len / 2 + len * at;
+          box(bx, cy, depth * 0.8, len * 0.13, hh * 0.78, depth * 0.22, ZERO, 0x4c5652);
+          flat(bx, cy, depth * 0.92, len * 0.07, hh * 0.16, ZERO, 0x141a16);
+          flat(bx, cy + hh * 0.36, depth * 0.92, len * 0.13, 0.014, ZERO, WORN);
+          for (const cdx of [-0.035, 0.035])
+            parts.push({ geo: gradDiscGeo(0.013, 0x8a948e, 0x222a26, 0.7),
+              color: 0xffffff, matrix: mat4(bx + cdx, cy + hh * 0.26, depth * 0.92) });
         } else {
           for (let i = 0; i < count; i++) {
             const x = cx - len / 2 + len * at + i * Math.min(0.085, len * 0.055);
             const on = (i + gi + v) % 3 !== 1;
             parts.push({ geo: cylGeo(0.016, 0.016, 0.052, 6), color: STEEL,
               matrix: mat4(x, cy, depth * 0.92, [0, 0, Math.PI / 2]) }); // pivot barrel
-            box(x, cy, depth * 0.95, 0.028, hh * 0.52, depth * 0.5,
-              [on ? -0.34 : 0.34, 0, 0], 0x22282a);            // lever
+            // Rebuild 30 tapered lever (round, unequal throw) - the
+            // equal boxes read as Lego pegs in a slot.
+            parts.push({ geo: cylGeo(0.011, 0.02, hh * (on ? 0.58 : 0.5), 8),
+              color: 0x22282a,
+              matrix: mat4(x, cy + (on ? hh * 0.1 : -hh * 0.1), depth * 1.02,
+                [on ? -0.42 : 0.42, 0, 0]) });
             flat(x, cy + (on ? hh * 0.3 : -hh * 0.3), depth * 1.2,
               0.034, hh * 0.14, ZERO, WORN);                  // lever tip
             flat(x, cy + hh * 0.38, depth * 0.86, 0.04, 0.014,
@@ -1392,10 +1418,15 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
         matrix: mat4(cx + r * 1.5, cy + hh / 2 + r * 0.4, z, [0, 0, Math.PI]) }); // outlet elbow
       parts.push({ geo: cylGeo(r * 0.3, r * 0.3, r * 0.9, 8), color: STEEL,
         matrix: mat4(cx, cy - hh / 2 - r * 0.55, z) });      // drain stem
-      flat(cx, cy - hh * 0.02, z + r * 0.99, r * 0.34, hh * 0.52,
-        ZERO, 0x1e3a34);                                     // sight glass
-      flat(cx, cy + hh * 0.08, z + r * 1.01, r * 0.2, hh * 0.3,
-        ZERO, TRACE);                                        // fluid level
+      // Rebuild 30 sight glass as a real tube: glass barrel,
+      // fluid column inside, brass end fittings - not flat strips.
+      parts.push({ geo: cylGeo(r * 0.17, r * 0.17, hh * 0.56, 10), color: 0x1e3a34,
+        matrix: mat4(cx, cy - hh * 0.02, z + r * 1.02) });
+      parts.push({ geo: cylGeo(r * 0.1, r * 0.1, hh * 0.34, 8), color: TRACE,
+        matrix: mat4(cx, cy - hh * 0.12, z + r * 1.04) });
+      for (const fy of [-0.32, 0.28])
+        parts.push({ geo: cylGeo(r * 0.24, r * 0.24, r * 0.22, 8), color: STEEL,
+          matrix: mat4(cx, cy + hh * fy, z + r * 1.02) });
       flat(cx - r * 0.42, cy, z + r * 0.92, r * 0.16, hh * 0.8,
         ZERO, WORN);                                         // worn highlight strip
       flat(cx + r * 0.55, cy, z + r * 0.84, r * 0.3, hh * 0.86,
@@ -1485,7 +1516,7 @@ export function consoleGeo(w: number, h: number, d: number): THREE.BufferGeometr
     { geo: UNIT_BOX, color: 0xffffff, matrix: mat4(0, -h * 0.08, 0, ZERO, [w, h * 0.84, d]) },
     { geo: UNIT_BOX, color: 0xd8dcd4, matrix: mat4(0, h * 0.4, d * 0.08, [-0.32, 0, 0], [w * 0.96, h * 0.16, d * 0.72]) },
   ]));
-  return cachedGeo(`console28:${w}:${h}:${d}`, () => {
+  return cachedGeo(`console30:${w}:${h}:${d}`, () => {
     const bev = Math.min(0.055, w * 0.09);
     const hd = d / 2 - bev * 0.85, hh = h / 2 - bev * 0.85;
     const s = new THREE.Shape();
@@ -1538,11 +1569,20 @@ export function consoleGeo(w: number, h: number, d: number): THREE.BufferGeometr
       { geo: UNIT_BOX, color: 0xc2c9bc, matrix: mat4(0, h * 0.44, d * 0.16, [-0.3, 0, 0], [w * 0.94, 0.035, 0.05]) },
     ];
     for (const sx of [-1, 1]) {
+      // Rebuild 30 cheek: pressed bevel field with real step, three
+      // long vent slots, cable gland low at the rear - the flat
+      // gradient planes read as stickers in profile.
       parts.push(
-        { geo: UNIT_PLANE, color: 0x4a544c, matrix: mat4(sx * (w / 2 + 0.004), -h * 0.05, 0, [0, sx * Math.PI / 2, 0], [d * 0.62, h * 0.58, 1]) },
-        { geo: UNIT_PLANE, color: 0x2e3630, matrix: mat4(sx * (w / 2 + 0.008), -h * 0.05, 0, [0, sx * Math.PI / 2, 0], [d * 0.48, h * 0.46, 1]) },
-        { geo: UNIT_BOX, color: 0xb4bcb0, matrix: mat4(sx * (w / 2 + 0.008), h * 0.26, 0, ZERO, [0.02, 0.035, d * 0.66]) },
+        { geo: UNIT_BEVEL_BOX, color: 0x4a544c, matrix: mat4(sx * (w / 2 + 0.002), -h * 0.05, 0, ZERO, [0.025, h * 0.58, d * 0.62]) },
+        { geo: UNIT_BEVEL_BOX, color: 0x333d36, matrix: mat4(sx * (w / 2 + 0.012), -h * 0.05, 0, ZERO, [0.02, h * 0.46, d * 0.48]) },
+        { geo: UNIT_BOX, color: 0xb4bcb0, matrix: mat4(sx * (w / 2 + 0.014), h * 0.26, 0, ZERO, [0.02, 0.035, d * 0.66]) },
+        { geo: cylGeo(0.035, 0.042, 0.07, 8), color: 0x22282a,
+          matrix: mat4(sx * (w / 2 + 0.03), -h * 0.34, -d * 0.3, [0, 0, Math.PI / 2]) },
       );
+      for (let vi = 0; vi < 3; vi++)
+        parts.push({ geo: UNIT_BOX, color: 0x141a16,
+          matrix: mat4(sx * (w / 2 + 0.024), h * (0.08 - vi * 0.13), d * 0.02, ZERO,
+            [0.012, 0.028, d * 0.4]) });
     }
     return mergeParts(parts);
   });
@@ -1567,7 +1607,7 @@ export function ventGeo(w: number, h: number, slats = 4): THREE.BufferGeometry {
           [w * 0.96, h / slats * 0.54, 0.016]) });
     return mergeParts(parts);
   });
-  return cachedGeo(`vent28:${w}:${h}:${slats}`, () => {
+  return cachedGeo(`vent30:${w}:${h}:${slats}`, () => {
     const parts: { geo: THREE.BufferGeometry; matrix: THREE.Matrix4; color: number }[] = [
       { geo: gradQuadGeo(w, h, 0x0a0e0c, 0x26302a), matrix: mat4(0, 0, -0.045), color: 0xffffff }, // cavity gradient
       { geo: UNIT_PLANE, matrix: mat4(0, h * 0.42, -0.03, ZERO, [w * 0.94, h * 0.14, 1]), color: 0x060806 }, // head occlusion

@@ -5,6 +5,7 @@ import { materials, signTexture, screenTexture, aoGradientTexture, contactShadow
 import {
   mesh, box, addCollider, std, glowMat, Collector, mergeParts, mat4, setLowDetail, lowMaterial,
   UNIT_BOX, UNIT_BEVEL_BOX, UNIT_CYL, UNIT_OCT, UNIT_PLANE, UNIT_TORUS, UNIT_SPHERE, taperedBoxGeo,
+  UNIT_CYL_HI, UNIT_SPHERE_HI, ringGeo, softGlowMat,
   panelFrameGeo, panelInsetGeo, consoleGeo, ventGeo, chamferPlateGeo,
   type AnimatedItem, type Collider,
 } from './kit';
@@ -447,6 +448,13 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
         if (alongX) col.cyl(mat, x + m * u, yy, z + face * v, r, len, [Math.PI / 2, 0, 0], false);
         else col.cyl(mat, x + face * v, yy, z + m * u, r, len, [0, 0, Math.PI / 2], false);
       };
+      // Rebuild 30 hero cylinder: 24-seg unit for gauge/vessel
+      // faces the player inspects (9-seg read as octagon Lego).
+      const putCylHi = (mat: THREE.Material, u: number, yy: number, v: number, r: number, len: number) => {
+        const [wx, wy, wz] = world(u, yy, v);
+        const e: [number, number, number] = alongX ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2];
+        col.add(UNIT_CYL_HI, mat, mat4(wx, wy, wz, e, [r, len, r]), false);
+      };
       const putCylV = (mat: THREE.Material, u: number, yy: number, v: number, r: number, len: number) => {
         const [wx, wy, wz] = world(u, yy, v);
         col.cyl(mat, wx, wy, wz, r, len, [0, 0, 0], false);
@@ -566,35 +574,45 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
         // tapered needle with counterweight and cast shadow, domed
         // hub, CONVEX glass dome with two glints, bezel screws and
         // a copper impulse pipe dropping to the register below.
-        putCyl(cavity, gu, gy - r * 0.06, 0.445, r * 1.18, 0.03);       // socket shadow
-        putCyl(fieldMat, gu, gy, 0.47, r * 1.08, 0.1);                  // rear can
-        putCyl(std(0x39423e, 0.58, 0.45), gu, gy, 0.515, r * 1.04, 0.05); // outer bezel
-        putCyl(panelLight, gu, gy, 0.545, r * 0.97, 0.04);              // worn lip
-        putCyl(cavity, gu, gy, 0.552, r * 0.9, 0.03);                   // gasket
-        putCyl(std(0xd8d0ba, 0.62, 0.1), gu, gy, 0.545, r * 0.86, 0.025); // dial, recessed
-        putCyl(std(0x9a8f74, 0.7, 0.08), gu, gy - r * 0.34, 0.552, r * 0.62, 0.012); // dial foot shade
+        putCylHi(cavity, gu, gy - r * 0.06, 0.445, r * 1.18, 0.03);     // socket shadow
+        putCylHi(fieldMat, gu, gy, 0.47, r * 1.08, 0.1);                // rear can, round
+        putCylHi(std(0x39423e, 0.58, 0.45), gu, gy, 0.515, r * 1.04, 0.05); // outer bezel
+        putCylHi(panelLight, gu, gy, 0.555, r * 0.97, 0.045);           // worn lip, prouder
+        putCylHi(cavity, gu, gy, 0.555, r * 0.9, 0.03);                 // gasket
+        putCylHi(std(0xcabfa2, 0.62, 0.1), gu, gy, 0.53, r * 0.86, 0.025); // dial, deeper recess
+        putCylHi(std(0x8f8266, 0.7, 0.08), gu, gy - r * 0.34, 0.538, r * 0.62, 0.012); // dial foot shade
+        // Machined bezel rings (rebuild 30): dark outer torus +
+        // worn inner torus stand proud of the recessed dial, so
+        // the instrument has a turned-metal rim, not flat discs.
+        for (const [rr, tube, vv2, mm] of [[1.0, 0.14, 0.56, std(0x2c3530, 0.5, 0.6)],
+          [0.9, 0.1, 0.585, wornMat]] as const) {
+          const [wx, wy, wz] = world(gu, gy, vv2);
+          col.add(ringGeo(r * rr, r * tube), mm,
+            mat4(wx, wy, wz, alongX ? [0, face > 0 ? 0 : Math.PI, 0]
+              : [0, face > 0 ? Math.PI / 2 : -Math.PI / 2, 0]), false);
+        }
         for (let i = 0; i <= 10; i++) {                                 // radial ticks
           const a = Math.PI * (0.84 - i * 0.168), major = i % 5 === 0;
           seg(i >= 9 ? std(0x8a3a30, 0.55, 0.2) : cavity,
             gu + Math.cos(a) * r * (major ? 0.6 : 0.66), gy + Math.sin(a) * r * (major ? 0.6 : 0.66), 0.562,
-            gu + Math.cos(a) * r * 0.78, gy + Math.sin(a) * r * 0.78, 0.562, major ? 0.011 : 0.007);
+            gu + Math.cos(a) * r * 0.78, gy + Math.sin(a) * r * 0.78, 0.548, major ? 0.011 : 0.007);
         }
         for (let i = 0; i < 3; i++) {                                   // danger arc
           const a = -0.28 + i * 0.24;
           seg(std(0x8a3a30, 0.55, 0.2),
-            gu + Math.cos(a) * r * 0.8, gy + Math.sin(a) * r * 0.8, 0.56,
-            gu + Math.cos(a + 0.24) * r * 0.8, gy + Math.sin(a + 0.24) * r * 0.8, 0.56, 0.013);
+            gu + Math.cos(a) * r * 0.8, gy + Math.sin(a) * r * 0.8, 0.546,
+            gu + Math.cos(a + 0.24) * r * 0.8, gy + Math.sin(a + 0.24) * r * 0.8, 0.546, 0.013);
         }
-        seg(std(0x8a7f68, 0.7, 0.05), gu + r * 0.05, gy - r * 0.07, 0.558, // needle shadow
-          gu + Math.cos(needle) * r * 0.74 + r * 0.05, gy + Math.sin(needle) * r * 0.74 - r * 0.07, 0.558, 0.011);
+        seg(std(0x8a7f68, 0.7, 0.05), gu + r * 0.05, gy - r * 0.07, 0.544, // needle shadow
+          gu + Math.cos(needle) * r * 0.74 + r * 0.05, gy + Math.sin(needle) * r * 0.74 - r * 0.07, 0.544, 0.011);
         seg(std(0x8a3a30, 0.55, 0.2), gu, gy, 0.575,
           gu + Math.cos(needle) * r * 0.74, gy + Math.sin(needle) * r * 0.74, 0.575, 0.013); // needle
         seg(cavity, gu, gy, 0.572,
           gu - Math.cos(needle) * r * 0.3, gy - Math.sin(needle) * r * 0.3, 0.572, 0.02);   // counterweight
         col.sphere(cavity, ...world(gu, gy, 0.578),
           alongX ? [r * 0.17, r * 0.17, r * 0.12] : [r * 0.12, r * 0.17, r * 0.17], [0, 0, 0], false); // domed hub
-        col.sphere(mats.glass, ...world(gu, gy, 0.56),
-          alongX ? [r * 0.9, r * 0.9, r * 0.42] : [r * 0.42, r * 0.9, r * 0.9], [0, 0, 0], false); // convex glass
+        col.add(UNIT_SPHERE_HI, mats.glass, mat4(...world(gu, gy, 0.56), [0, 0, 0],
+          alongX ? [r * 0.9, r * 0.9, r * 0.42] : [r * 0.42, r * 0.9, r * 0.9]), false); // convex glass, smooth
         seg(wornMat, gu - r * 0.52, gy + r * 0.58, 0.63,
           gu - r * 0.08, gy + r * 0.18, 0.66, r * 0.045);               // dome glint
         seg(panelLight, gu - r * 0.3, gy + r * 0.72, 0.6,
@@ -657,10 +675,15 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
               const lu = cu - len / 2 + len * at + i * 0.1;
               const on = (i + gi + variant) % 3 !== 1;
               seg(panelLight, lu - 0.035, cy, 0.5, lu + 0.035, cy, 0.5, 0.017); // pivot barrel
-              put(std(0x22282a, 0.6, 0.3), lu, cy, 0.515, 0.048, hh * 0.66, 0.09,
-                on ? -0.34 : 0.34);                                      // toggle lever
-              put(panelLight, lu, cy + (on ? hh * 0.36 : -hh * 0.36), 0.56,
-                0.058, hh * 0.15, 0.03);                                 // lever tip
+              // Rebuild 30 round toggle: tapered shaft leaning to
+              // its state + ball tip, throw varies per lever - the
+              // equal boxes were Lego pegs.
+              const lean = (on ? 1 : -1) * (0.3 + ((i * 7 + gi * 3) % 3) * 0.07);
+              seg(std(0x22282a, 0.6, 0.3), lu, cy, 0.51,
+                lu, cy + lean * hh * 0.52, 0.575, 0.021);
+              col.add(UNIT_SPHERE, panelLight,
+                mat4(...world(lu, cy + lean * hh * 0.56, 0.58), [0, 0, 0],
+                  [0.03, 0.03, 0.03]), false);                           // ball tip
               put(on ? dimAccent : lampMat, lu, cy + hh * 0.4, 0.475,
                 0.05, 0.016, 0.02);                                      // flush indicator
             }
@@ -709,9 +732,15 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
       // valved drain to the sill. The rebuild-25 dark cylinder with
       // one amber dot read as a toy bottle.
       const vu = 1.08, vv = 0.56, vr = 0.165;
-      seg(filterMat, vu, 1.42, vv, vu, 1.84, vv, vr);                   // vessel body
-      col.sphere(filterMat, ...world(vu, 1.85, vv), [vr, 0.09, vr], [0, 0, 0], false);
-      col.sphere(filterShade, ...world(vu, 1.41, vv), [vr, 0.075, vr], [0, 0, 0], false);
+      // Rebuild 30: smooth 24-seg vessel + domes (9-seg body read
+      // as a faceted toy bottle at hero distance).
+      col.add(UNIT_CYL_HI, filterMat, mat4(...world(vu, 1.63, vv), [0, 0, 0], [vr, 0.42, vr]), false);
+      col.add(UNIT_SPHERE_HI, filterMat, mat4(...world(vu, 1.85, vv), [0, 0, 0], [vr, 0.09, vr]), false);
+      col.add(UNIT_SPHERE_HI, filterShade, mat4(...world(vu, 1.41, vv), [0, 0, 0], [vr, 0.075, vr]), false);
+      // Weld seam rings where domes meet the shell.
+      for (const wy of [1.83, 1.44])
+        col.add(ringGeo(vr * 0.99, 0.012), filterShade,
+          mat4(...world(vu, wy, vv), [Math.PI / 2, 0, 0]), false);
       put(wornMat, vu - 0.09, 1.63, vv + 0.145, 0.045, 0.42, 0.02);     // highlight limb
       put(filterShade, vu + 0.12, 1.63, vv + 0.12, 0.05, 0.42, 0.02);   // shaded limb
       for (const by of [1.5, 1.77]) {
@@ -768,9 +797,9 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
       // Vertical trunking beside the cabinet, curved cable to rail.
       putBevel(shell, 1.94, 2.3, 0.16, 0.3, 2.7, 0.22);
       put(cavity, 1.94, 2.3, 0.28, 0.02, 2.5, 0.02);                    // trunk seam
-      putCylV(filterMat, 1.94, 2.62, 0.34, 0.13, 0.42);                 // junction canister
-      col.sphere(filterMat, ...world(1.94, 2.83, 0.34), [0.13, 0.06, 0.13], [0, 0, 0], false);
-      col.sphere(filterShade, ...world(1.94, 2.41, 0.34), [0.13, 0.055, 0.13], [0, 0, 0], false);
+      col.add(UNIT_CYL_HI, filterMat, mat4(...world(1.94, 2.62, 0.34), [0, 0, 0], [0.13, 0.42, 0.13]), false); // junction canister, smooth
+      col.add(UNIT_SPHERE_HI, filterMat, mat4(...world(1.94, 2.83, 0.34), [0, 0, 0], [0.13, 0.06, 0.13]), false);
+      col.add(UNIT_SPHERE_HI, filterShade, mat4(...world(1.94, 2.41, 0.34), [0, 0, 0], [0.13, 0.055, 0.13]), false);
       putCylV(panelLight, 1.94, 2.88, 0.34, 0.07, 0.05);                 // neck flange
       putCylV(cavity, 1.94, 2.5, 0.34, 0.14, 0.05);                      // strap band
       put(wornMat, 1.875, 2.62, 0.45, 0.035, 0.34, 0.018);               // highlight limb
@@ -1399,6 +1428,11 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
     const bezelVC = std(0x39423e, 0.8, 0.3).clone();
     bezelVC.vertexColors = true; bezelVC.envMapIntensity = 0.45;
     const consoleTrim = std(0x7c867c, 0.48, 0.6);
+    // Shared screen-optics materials (rebuild 30): one bucket each
+    // across all consoles, not a material per console.
+    const sheenCool = softGlowMat(0xbcd8e0, 0.14);
+    const sheenEdge = softGlowMat(0xd8ecf2, 0.16);
+    const sheenFoot = softGlowMat(0x63c8b4, 0.1);
     const screenMat = new THREE.MeshBasicMaterial({ map: screenTexture('ECHO // ' + chapter, accentCss), color: 0xaeb8bc });
     screenPulse.push({ mat: screenMat, base: screenMat.color.clone(), phase: 0 });
     // Screens face the room/spawns, never the wall: the old yaw showed
@@ -1505,6 +1539,30 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
       // is a live surface with depth, not a printed rectangle.
       col.add(UNIT_PLANE, mats.glass,
         base.clone().multiply(mat4(0, 1.92, 0.085, [0, 0, 0], [2.06, 1.08, 1])), false);
+      // Rebuild 30 screen optics: diagonal cool sheen + narrow
+      // edge streak over the glass, bezel shadow across the head,
+      // warm bounce at the foot - a lit pane in a deep housing,
+      // not a bright printed rectangle.
+      col.add(UNIT_PLANE, sheenCool,
+        base.clone().multiply(mat4(-0.35, 1.92, 0.095, [0, 0, 0.42], [0.55, 1.25, 1])), false);
+      col.add(UNIT_PLANE, sheenEdge,
+        base.clone().multiply(mat4(0.42, 1.92, 0.096, [0, 0, 0.42], [0.12, 1.15, 1])), false);
+      col.localBox(std(0x0e1416, 0.9, 0.1), base, 0, 2.42, 0.09, 2.0, 0.09, 0.012, [0, 0, 0], false);
+      col.add(UNIT_PLANE, sheenFoot,
+        base.clone().multiply(mat4(0, 1.48, 0.094, [0, 0, 0], [1.9, 0.3, 1])), false);
+      // Trackball in a machined socket + wrist rest on the deck,
+      // cable from deck up into the housing (rebuild 30).
+      col.local(UNIT_CYL_HI, consoleTrim, base, -0.82, 1.3, 0.18, [-0.22, 0, 0], [0.13, 0.05, 0.13], false);
+      col.local(UNIT_SPHERE_HI, std(0x2c4a44, 0.3, 0.35), base, -0.82, 1.35, 0.18, [0, 0, 0], [0.095, 0.095, 0.095], false);
+      col.localBevelBox(std(0x3d4540, 0.78, 0.25), base, -0.3, 1.22, 0.42, 1.5, 0.07, 0.18, [-0.22, 0, 0], false);
+      col.conduit(std(0x202830, 0.78, 0.18), [[0.95, 1.3, 0.05], [1.08, 1.55, -0.05],
+        [1.02, 1.85, -0.12]].map(([lx, ly, lz]) => {
+          const pt = new THREE.Vector3(lx, ly, lz).applyMatrix4(base);
+          return [pt.x, pt.y, pt.z] as [number, number, number];
+        }), 0.028, false);
+      // Inspection port: smooth ring + convex glass dome.
+      col.local(UNIT_CYL_HI, consoleTrim, base, -0.6, 0.62, 0.505, [Math.PI / 2, 0, 0], [0.125, 0.03, 0.125], false);
+      col.local(UNIT_SPHERE_HI, mats.glass, base, -0.6, 0.62, 0.51, [0, 0, 0], [0.105, 0.105, 0.05], false);
       const scan = box(glowMat(accent, 0.5), 0, 0, 0, 1.94, 0.028, 0.012);
       scan.castShadow = false; scan.receiveShadow = false;
       scan.matrixAutoUpdate = false;
@@ -2050,8 +2108,8 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
     { geo: UNIT_BOX, matrix: mat4(-0.12, 0.8, 0.275, [0, 0, 0], [0.36, 0.06, 0.02]), color: 0xb8b09a },
     { geo: UNIT_BOX, matrix: mat4(-0.15, 0.8, 0.287, [0, 0, 0], [0.24, 0.018, 0.01]), color: 0x2c3530 },
     { geo: UNIT_BOX, matrix: mat4(0, 0.27, 0.275, [0, 0, 0], [0.58, 0.04, 0.02]), color: 0x8f7434 },
-    { geo: UNIT_CYL, matrix: mat4(0.235, 0.68, 0.28, [Math.PI / 2, 0, 0], [0.068, 0.035, 0.068]), color: cTrim },
-    { geo: UNIT_CYL, matrix: mat4(0.235, 0.68, 0.295, [Math.PI / 2, 0, 0], [0.052, 0.02, 0.052]), color: 0x2c4a44 },
+    { geo: UNIT_CYL_HI, matrix: mat4(0.235, 0.68, 0.28, [Math.PI / 2, 0, 0], [0.068, 0.035, 0.068]), color: cTrim },
+    { geo: UNIT_SPHERE_HI, matrix: mat4(0.235, 0.68, 0.295, [0, 0, 0], [0.052, 0.052, 0.028]), color: 0x2c4a44 },
     { geo: UNIT_BOX, matrix: mat4(0.235, 0.655, 0.307, [0, 0, 0], [0.07, 0.018, 0.01]), color: 0x63c8b4 },
     { geo: UNIT_CYL, matrix: mat4(0.235, 0.42, 0.31, [0, 0, 0], [0.016, 0.24, 0.016]), color: cTrim },
     { geo: UNIT_BOX, matrix: mat4(0.235, 0.52, 0.29, [0, 0, 0], [0.035, 0.035, 0.05]), color: cTrim },
@@ -2059,8 +2117,12 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
     // sloped deck: recessed field + long grooves + knob + lever
     { geo: UNIT_BEVEL_BOX, matrix: mat4(0, 0.99, 0.05, [-0.32, 0, 0], [0.7, 0.06, 0.46]), color: cTrim },
     { geo: UNIT_BOX, matrix: mat4(-0.1, 1.025, 0.08, [-0.32, 0, 0], [0.44, 0.025, 0.3]), color: cDark },
-    { geo: UNIT_CYL, matrix: mat4(0.24, 1.04, 0.12, [-0.32, 0, 0], [0.07, 0.055, 0.07]), color: cTrim },
-    { geo: UNIT_CYL, matrix: mat4(0.24, 1.075, 0.12, [-0.32, 0, 0], [0.052, 0.05, 0.052]), color: 0x22282a },
+    { geo: UNIT_CYL_HI, matrix: mat4(0.24, 1.04, 0.12, [-0.32, 0, 0], [0.07, 0.055, 0.07]), color: cTrim },
+    { geo: UNIT_CYL_HI, matrix: mat4(0.24, 1.075, 0.12, [-0.32, 0, 0], [0.052, 0.05, 0.052]), color: 0x22282a },
+    // Rebuild 30 deck trackball + socket, wrist rest, housing cable gland
+    { geo: UNIT_CYL_HI, matrix: mat4(-0.26, 1.03, 0.14, [-0.32, 0, 0], [0.085, 0.04, 0.085]), color: cTrim },
+    { geo: UNIT_SPHERE_HI, matrix: mat4(-0.26, 1.065, 0.14, [0, 0, 0], [0.062, 0.062, 0.062]), color: 0x2c4a44 },
+    { geo: UNIT_BEVEL_BOX, matrix: mat4(-0.05, 0.965, 0.27, [-0.32, 0, 0], [0.56, 0.05, 0.12]), color: cDark },
     { geo: UNIT_BOX, matrix: mat4(0.24, 1.02, -0.08, [-0.55, 0, 0], [0.04, 0.14, 0.05]), color: 0x22282a },
     // neck + deep screen housing + recessed bezel well
     { geo: taperedBoxGeo(0.3, 0.42, 0.34, 0.7), matrix: mat4(0, 1.12, -0.14), color: cMid },
@@ -2072,9 +2134,9 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
     { geo: UNIT_BOX, matrix: mat4(-0.14, 0.55, -0.29, [0, 0, 0], [0.4, 0.66, 0.04]), color: cDark },
     { geo: UNIT_BEVEL_BOX, matrix: mat4(0.26, 0.6, -0.27, [0, 0, 0], [0.16, 0.8, 0.1]), color: cMid },
     // back filter canister: domed caps, strap, sight strip
-    { geo: UNIT_CYL, matrix: mat4(0.26, 0.88, -0.34, [0, 0, 0], [0.085, 0.3, 0.085]), color: 0x6e7d74 },
-    { geo: UNIT_SPHERE, matrix: mat4(0.26, 1.03, -0.34, [0, 0, 0], [0.085, 0.045, 0.085]), color: 0x6e7d74 },
-    { geo: UNIT_SPHERE, matrix: mat4(0.26, 0.73, -0.34, [0, 0, 0], [0.085, 0.04, 0.085]), color: 0x3a4540 },
+    { geo: UNIT_CYL_HI, matrix: mat4(0.26, 0.88, -0.34, [0, 0, 0], [0.085, 0.3, 0.085]), color: 0x6e7d74 },
+    { geo: UNIT_SPHERE_HI, matrix: mat4(0.26, 1.03, -0.34, [0, 0, 0], [0.085, 0.045, 0.085]), color: 0x6e7d74 },
+    { geo: UNIT_SPHERE_HI, matrix: mat4(0.26, 0.73, -0.34, [0, 0, 0], [0.085, 0.04, 0.085]), color: 0x3a4540 },
     { geo: UNIT_CYL, matrix: mat4(0.26, 1.09, -0.34, [0, 0, 0], [0.045, 0.04, 0.045]), color: cTrim },
     { geo: UNIT_CYL, matrix: mat4(0.26, 0.8, -0.34, [0, 0, 0], [0.092, 0.04, 0.092]), color: 0x232a27 },
     { geo: UNIT_BOX, matrix: mat4(0.225, 0.88, -0.418, [0, 0, 0], [0.025, 0.24, 0.015]), color: 0x9aa39c },
@@ -2154,6 +2216,11 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
         screenGlass.castShadow = false; screenGlass.receiveShadow = false;
         screenGlass.rotation.x = -0.14;
         g.add(screenGlass);
+        // Rebuild 30 diagonal sheen over the terminal glass.
+        const sheen = mesh(UNIT_PLANE, softGlowMat(0xbcd8e0, 0.15), -0.14, 1.52, 0.048, 0.22, 0.72, 1);
+        sheen.castShadow = false; sheen.receiveShadow = false;
+        sheen.rotation.set(-0.14, 0, 0.42);
+        g.add(sheen);
       }
       const marker = new THREE.Mesh(consoleMarkerGeo, markerMat);
       marker.castShadow = false; marker.receiveShadow = true;
