@@ -23,7 +23,7 @@ Open the Vite URL, create a private room, send the 8-character code or invite li
 
 ## Chơi ngay / Play
 
-- Game: https://vibecodemuse.github.io/the-forgotten-facility/
-- Repo: https://github.com/vibecodemuse/the-forgotten-facility
+- Game: https://khennnnn.github.io/the-forgotten-facility/
+- Repo: https://github.com/khennnnn/the-forgotten-facility
 
 Một người tạo phòng, gửi mã 8 ký tự hoặc link mời cho người còn lại, cả hai bấm Sẵn sàng, chủ phòng bắt đầu. Cần 2 máy tính, chuột + bàn phím. Host giữ tab mở trong lúc chơi; NAT nghiêm ngặt có thể cần TURN.
