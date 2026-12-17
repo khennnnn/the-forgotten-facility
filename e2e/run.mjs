@@ -63,10 +63,10 @@ try{
    await host.mouse.click(240,135,{button:'right'});await host.waitForFunction(()=>Boolean(document.pointerLockElement),null,{timeout:6000}).catch(()=>{});await sleep(300);
    ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden')}));
    console.log('RIGHT_CLICK_HIDE_CURSOR',JSON.stringify(ui));if(!ui.locked||ui.pause)throw new Error('right-click did not re-lock pointer');
-   await host.keyboard.press('Escape');await sleep(120);
-   ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden')}));
-   console.log('ESC_PAUSE',JSON.stringify(ui));if(ui.locked||!ui.pause)throw new Error('Esc did not pause/release cursor');
-   await host.click('#pause-settings');await sleep(400);
+   await host.evaluate(()=>document.exitPointerLock());await sleep(250);
+   ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden'),prompt:!document.querySelector('#look-prompt').classList.contains('hidden'),resumeFocused:document.activeElement?.id==='resume-btn'}));
+   console.log('BROWSER_ESC_UNLOCK_PAUSE',JSON.stringify(ui));await host.screenshot({path:path.join(shots,'esc-pause-visible.png')});if(ui.locked||!ui.pause||ui.prompt)throw new Error('browser Esc pointer unlock did not show Pause');
+   await host.click('#pause-settings');await host.evaluate(()=>document.querySelector('[data-setting="quality"]')?.focus());await sleep(400);
    ui=await host.evaluate(()=>({pause:!document.querySelector('#pause').classList.contains('hidden'),modal:!document.querySelector('#modal').classList.contains('hidden'),settings:document.querySelector('#modal-content')?.textContent?.includes('Chất lượng đồ họa')}));
    console.log('PAUSE_SETTINGS_STACK',JSON.stringify(ui));if(ui.pause||!ui.modal||!ui.settings)throw new Error('settings did not replace pause cleanly');
    await host.screenshot({path:path.join(shots,'pause-settings-stack.png')});
@@ -79,6 +79,7 @@ try{
    await host.click('#resume-btn');await host.waitForFunction(()=>Boolean(document.pointerLockElement),null,{timeout:6000}).catch(()=>{});await sleep(300);
    ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden'),prompt:!document.querySelector('#look-prompt').classList.contains('hidden')}));
    console.log('RESUME_RELOCK',JSON.stringify(ui));if(!ui.locked||ui.pause||ui.prompt)throw new Error('resume did not re-lock pointer/hide cursor');
+   const yawBeforeResumeLook=(await host.evaluate(()=>window.__TFF_TEST__.getPlayer())).yaw;await host.mouse.move(240,135);await host.mouse.move(330,110,{steps:8});await sleep(250);const yawAfterResumeLook=(await host.evaluate(()=>window.__TFF_TEST__.getPlayer())).yaw;console.log('RESUME_MOUSE_LOOK',yawBeforeResumeLook,yawAfterResumeLook);if(Math.abs(yawAfterResumeLook-yawBeforeResumeLook)<.03)throw new Error('mouse look did not work after Resume');
    const autoSim=await host.evaluate(()=>{const app=window.__TFF_TEST__.app;app.settings.quality='auto';app.autoScale=1.15;app.autoTier=0;const r=window.__TFF_TEST__.simulateFrameMs(250);app.settings.quality='low';app.resize();return r});
    console.log('AUTO_LOW_FPS_SIM',JSON.stringify(autoSim));if(autoSim.autoTier<2||autoSim.renderScale>.9)throw new Error('auto quality did not drop fast on low FPS simulation');
    await host.evaluate(()=>window.__TFF_TEST__.app.openTerminal('ch1-host-keypad'));await sleep(400);

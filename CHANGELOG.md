@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.24.2 — Emergency Esc Pause fix
+TEST BUILD 0.24.2 sửa Esc không hiện Tạm dừng: pointerlockchange phân biệt unlock do trình duyệt/Esc với chuột phải chủ động hiện cursor và modal/keypad/settings; Esc trình duyệt tự mở Pause rõ ràng, cursor hiện trong Pause, prompt ẩn, Resume focus và khóa lại sau cooldown/retry; Escape capture xử lý cả khi focus kẹt input/select; click canvas/chuột phải ẩn cursor. QA Chromium: browser Esc unlock→Pause visible→Settings→Resume relock, Esc→Resume relock+mouse look, right-click toggle, keypad close relock; typecheck/unit 33/33/build/full multiplayer E2E/full campaign E2E PASS, 0 console errors.
+
 ## 0.24.1 — Emergency Resume pointer-lock fix
 TEST BUILD 0.24.1 sửa khẩn Resume còn chuột: Pointer Lock gọi đồng bộ trong click Resume/Settings/keypad/terminal/modal, theo dõi cooldown sau Esc/right-click, không gọi request trong cooldown, retry tự động khi hết cooldown trong 6 giây, prompt toàn màn hình bấm một lần để khóa khi bị chặn, chuột phải toggle hiện/ẩn cursor. QA Chromium: Settings→Resume, Esc→Pause→Resume ngay, keypad→close đều pointerLockElement=true/prompt ẩn; full multiplayer E2E + campaign E2E PASS, 0 console errors.
 
