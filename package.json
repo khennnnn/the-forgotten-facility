@@ -1,0 +1,32 @@
+{
+  "name": "the-forgotten-facility",
+  "version": "0.22.0",
+  "private": true,
+  "type": "module",
+  "description": "THE FORGOTTEN FACILITY \u2014 original first-person 3D online co-op for exactly two players.",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "node e2e/run.mjs",
+    "qa": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "peerjs": "1.5.5",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.170.0",
+    "peer": "^1.0.2",
+    "playwright-core": "1.66.0",
+    "turn-server": "^0.10.0",
+    "typescript": "5.6.3",
+    "vite": "5.4.21",
+    "vitest": "2.1.9"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

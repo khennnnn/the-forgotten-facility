@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="THE FORGOTTEN FACILITY — game 3D online co-op first-person cho đúng hai người trên hai máy tính." />
+  <meta name="theme-color" content="#071018" />
+  <title>THE FORGOTTEN FACILITY</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%236ee7ff' d='M32 3 58 18v28L32 61 6 46V18Z'/%3E%3Cpath fill='%23071018' d='M32 15 47 24v16L32 49 17 40V24Z'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23ffb454'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="THE FORGOTTEN FACILITY 3D"></canvas>
+  <div id="vignette"></div>
+  <div id="fade"></div>
+
+  <section id="loading" class="screen active" aria-live="polite">
+    <div class="loading-core">
+      <div class="logo-mark" aria-hidden="true"><span></span></div>
+      <p class="eyebrow">ECHO // FACILITY UPLINK</p>
+      <h1>THE FORGOTTEN<br><em>FACILITY</em></h1>
+      <div class="load-track"><div id="load-bar"></div></div>
+      <div class="load-row"><span id="load-label">Đang khởi tạo…</span><strong id="load-percent">0%</strong></div>
+      <p class="load-tip" id="load-tip">Hai người. Hai máy. HELIX-9 không muốn bị tìm thấy.</p>
+    </div>
+  </section>
+
+  <section id="menu" class="screen">
+    <header class="menu-top">
+      <div class="brand-mini"><span class="brand-glyph"></span><span>ECHO SYSTEMS <small>2087</small></span></div>
+      <div class="menu-tools">
+        <button id="sound-toggle" class="ghost-btn" type="button">ÂM THANH: BẬT</button>
+        <button id="lang-toggle" class="ghost-btn" type="button">EN</button>
+      </div>
+    </header>
+    <main class="menu-layout">
+      <div class="menu-copy">
+        <p class="eyebrow" data-i18n="menuEyebrow">ONLINE CO-OP • ĐÚNG 2 NGƯỜI • 2 MÁY TÍNH</p>
+        <h1 class="game-title">THE FORGOTTEN<br><em>FACILITY</em></h1>
+        <p class="menu-lede" data-i18n="menuLede">Tỉnh dậy dưới lòng đất. Tin vào người còn lại — nhưng đừng vội tin ECHO.</p>
+        <div class="menu-meta">
+          <span data-i18n="metaCampaign">Chiến dịch 6 chương</span><i></i>
+          <span data-i18n="metaPuzzle">Puzzle bất đối xứng</span><i></i>
+          <span data-i18n="metaNoAccount">Không cần tài khoản</span>
+        </div>
+      </div>
+      <nav class="menu-panel" aria-label="Main menu">
+        <label class="field-label" for="player-name" data-i18n="yourName">Tên của bạn</label>
+        <input id="player-name" maxlength="18" autocomplete="nickname" value="NOVA" />
+        <div class="avatar-row" id="avatar-row" aria-label="Avatar"></div>
+        <button id="continue-btn" class="menu-btn primary hidden" type="button"><span data-i18n="continue">Tiếp tục phiên chơi</span><small id="continue-detail"></small></button>
+        <button id="create-btn" class="menu-btn primary" type="button"><span data-i18n="createRoom">Tạo phòng riêng</span><small data-i18n="createRoomSub">Nhận mã mời cho người còn lại</small></button>
+        <div class="join-row">
+          <input id="join-code" maxlength="8" placeholder="MÃ PHÒNG" autocomplete="off" spellcheck="false" />
+          <button id="join-btn" class="menu-btn" type="button"><span data-i18n="joinRoom">Tham gia</span></button>
+        </div>
+        <div class="menu-grid">
+          <button id="settings-btn" class="menu-btn compact" type="button" data-i18n="settings">Cài đặt</button>
+          <button id="guide-btn" class="menu-btn compact" type="button" data-i18n="guide">Hướng dẫn</button>
+          <button id="about-btn" class="menu-btn compact" type="button" data-i18n="about">Giới thiệu</button>
+          <button id="chapters-btn" class="menu-btn compact" type="button" data-i18n="chapters">Chương</button>
+        </div>
+        <p id="menu-status" class="status-line" role="status"></p>
+      </nav>
+    </main>
+    <footer class="menu-foot"><span>PC • Keyboard + Mouse • Pointer Lock</span><span id="version-label">v0.14.0</span></footer>
+  </section>
+
+  <section id="lobby" class="screen panel-screen">
+    <div class="glass-panel lobby-panel">
+      <p class="eyebrow">PRIVATE SESSION // <span id="lobby-chapter">CHAPTER I</span></p>
+      <h2 data-i18n="lobby">Phòng chờ</h2>
+      <div class="room-code-box">
+        <div><small data-i18n="roomCode">Mã phòng</small><strong id="room-code">--------</strong></div>
+        <button id="copy-code" class="action-btn" type="button" data-i18n="copyCode">Sao chép mã</button>
+        <button id="copy-link" class="action-btn" type="button" data-i18n="copyLink">Sao chép link mời</button>
+      </div>
+      <div id="lobby-players" class="lobby-players"></div>
+      <p id="lobby-status" class="status-line"></p>
+      <div class="panel-actions">
+        <button id="ready-btn" class="action-btn primary" type="button" data-i18n="ready">Sẵn sàng</button>
+        <button id="start-btn" class="action-btn primary" type="button" disabled data-i18n="start">Bắt đầu</button>
+        <button id="leave-lobby" class="action-btn danger" type="button" data-i18n="leave">Rời phòng</button>
+      </div>
+      <p class="fine-print" data-i18n="hostNote">Chủ phòng cần giữ tab này mở. Kết nối trực tiếp WebRTC; mạng NAT nghiêm ngặt có thể cần TURN.</p>
+    </div>
+  </section>
+
+  <section id="modal" class="screen panel-screen hidden">
+    <div class="glass-panel modal-panel">
+      <button id="modal-close" class="close-btn" type="button" aria-label="Đóng">×</button>
+      <div id="modal-content"></div>
+    </div>
+  </section>
+
+  <div id="hud" class="hidden">
+    <div id="crosshair"><span></span></div>
+    <div class="hud-top-left">
+      <p id="hud-chapter">CHAPTER I — AWAKENING</p>
+      <h2 id="hud-objective"></h2>
+      <p id="hud-subobjective"></p>
+    </div>
+    <div class="hud-top-right">
+      <div id="partner-card"><span id="partner-dot"></span><div><strong id="partner-name">—</strong><small id="partner-status">Đang kết nối</small></div></div>
+      <div id="fps-label"></div>
+    </div>
+    <div id="interact-prompt" class="hidden"><kbd>E</kbd><span></span></div>
+    <div id="toast-stack"></div>
+    <div id="subtitle" class="hidden"><strong id="subtitle-speaker">ECHO</strong><span id="subtitle-text"></span></div>
+    <div id="quick-chat" class="hidden"></div>
+    <div id="ping-marker" class="hidden">◆<small id="ping-distance"></small></div>
+    <div class="hud-bottom-left">
+      <div id="inventory-strip"></div>
+      <p><kbd>Tab</kbd> <span data-i18n="inventory">Hành trang</span> · <kbd>F</kbd> <span data-i18n="flashlight">Đèn</span> · <kbd>Q</kbd> Ping · <kbd>H</kbd> <span data-i18n="hint">Gợi ý</span></p>
+    </div>
+    <div class="hud-bottom-right">
+      <button id="voice-btn" class="hud-btn" type="button">🎙 Voice</button>
+      <button id="pause-btn" class="hud-btn" type="button">II</button>
+    </div>
+    <div id="cutscene-ui" class="hidden">
+      <p id="cutscene-title"></p>
+      <button id="skip-cutscene" class="action-btn" type="button">Bỏ qua đoạn phim (cả hai cùng bấm)</button>
+      <span id="skip-status"></span>
+    </div>
+  </div>
+
+  <section id="terminal" class="screen panel-screen hidden">
+    <div class="terminal-panel">
+      <header><span id="terminal-kicker">ECHO TERMINAL</span><button id="terminal-close" class="close-btn" type="button">×</button></header>
+      <h2 id="terminal-title"></h2>
+      <div id="terminal-body"></div>
+      <div id="terminal-actions"></div>
+    </div>
+  </section>
+
+  <section id="pause" class="screen panel-screen hidden">
+    <div class="glass-panel pause-panel">
+      <p class="eyebrow">SESSION PAUSED</p><h2 data-i18n="paused">Tạm dừng</h2>
+      <button id="resume-btn" class="menu-btn primary" type="button" data-i18n="resume">Tiếp tục chơi</button>
+      <button id="pause-settings" class="menu-btn" type="button" data-i18n="settings">Cài đặt</button>
+      <button id="pause-guide" class="menu-btn" type="button" data-i18n="guide">Hướng dẫn</button>
+      <button id="reset-puzzle" class="menu-btn" type="button" data-i18n="resetPuzzle">Đặt lại câu đố</button>
+      <button id="leave-game" class="menu-btn danger" type="button" data-i18n="leave">Rời phòng</button>
+    </div>
+  </section>
+
+  <section id="disconnect" class="screen panel-screen hidden">
+    <div class="glass-panel">
+      <p class="eyebrow">CONNECTION LOST</p><h2 id="disconnect-title">Mất kết nối</h2>
+      <p id="disconnect-body"></p>
+      <div class="panel-actions">
+        <button id="reconnect-btn" class="action-btn primary" type="button">Kết nối lại</button>
+        <button id="host-checkpoint-btn" class="action-btn" type="button">Tạo phòng từ checkpoint</button>
+        <button id="disconnect-menu-btn" class="action-btn danger" type="button">Về menu</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="ending" class="screen panel-screen hidden">
+    <div class="glass-panel ending-panel">
+      <p class="eyebrow">THE FORGOTTEN FACILITY</p>
+      <h2 id="ending-title"></h2>
+      <p id="ending-body"></p>
+      <div id="ending-stats"></div>
+      <div class="panel-actions">
+        <button id="play-again" class="action-btn primary" type="button">Chơi lại chiến dịch</button>
+        <button id="ending-menu" class="action-btn" type="button">Về menu</button>
+      </div>
+      <div id="credits"></div>
+    </div>
+  </section>
+
+  <audio id="voice-audio" autoplay playsinline></audio>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

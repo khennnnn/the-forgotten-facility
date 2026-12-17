@@ -1,0 +1,109 @@
+import { chromium } from 'playwright-core';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+const root=process.cwd(); const shots=path.join(root,'docs','screenshots'); fs.mkdirSync(shots,{recursive:true});
+const exe=process.env.CHROMIUM_PATH||'/home/hatch/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome';
+const port=4173; const base=`http://127.0.0.1:${port}/?test=1`;
+const server=spawn('npm',['run','preview','--','--port',String(port),'--strictPort'],{cwd:root,stdio:['ignore','pipe','pipe'],detached:true});
+const turnServer=spawn('node',['-e',"import('turn-server').then(async({createServer})=>{const s=createServer({auth:{mechanism:'long-term',realm:'tff.local',credentials:{tff:'testpass'}},relay:{ip:'127.0.0.1',externalIp:'127.0.0.1'}});await s.listen({port:3478,transport:'tcp'});console.log('turn ready')})"],{cwd:root,stdio:['ignore','pipe','pipe'],detached:true});
+const peerServer=spawn('node',['-e',"import('peer').then(({PeerServer})=>{PeerServer({port:9000,path:'/tff'});console.log('peer ready')})"],{cwd:root,stdio:['ignore','pipe','pipe'],detached:true});
+let serverLog='';server.stdout.on('data',d=>serverLog+=d);server.stderr.on('data',d=>serverLog+=d);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function waitServer(){for(let i=0;i<80;i++){try{const r=await fetch(base);if(r.ok)return}catch{}await sleep(250)}throw new Error('preview server did not start: '+serverLog)}
+const errors=[];const domClick=async(page,sel)=>page.evaluate(s=>document.querySelector(s).click(),sel);function watch(page,name){page.on('console',m=>{if(m.type()==='error')errors.push(name+': '+m.text())});page.on('pageerror',e=>errors.push(name+': '+e.message))}
+let browser;let hostPage,guestPage,thirdPage;
+try{
+ await waitServer();
+ const proxyUrl=process.env.https_proxy||process.env.HTTPS_PROXY;let proxy;if(proxyUrl){const u=new URL(proxyUrl);proxy={server:`${u.protocol}//${u.host}`,username:decodeURIComponent(u.username),password:decodeURIComponent(u.password),bypass:'127.0.0.1,localhost'}}
+ browser=await chromium.launch({executablePath:exe,headless:true,args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection','--webrtc-max-cpu-consumption-percentage=100','--no-proxy-server']});
+ const ctxA=await browser.newContext({viewport:{width:480,height:270}});const ctxB=await browser.newContext({viewport:{width:480,height:270}});
+ for(const ctx of [ctxA,ctxB])await ctx.addInitScript(()=>{window.__TFF_CONFIG__={iceServers:[{urls:'turn:127.0.0.1:3478?transport=tcp',username:'tff',credential:'testpass'}],iceTransportPolicy:'relay',signaling:{host:'127.0.0.1',port:9000,path:'/tff',secure:false}};localStorage.setItem('tff.save.v1',JSON.stringify({settings:{lang:'vi',quality:'low',fov:74,sensitivity:1,invertY:false,headBob:true,cameraShake:true,subtitles:true,master:.8,music:.5,sfx:.8,ambience:.6,voice:.9},profile:{name:'NOVA',avatar:'◈',color:'#6ee7ff'},unlockedChapter:1,checkpoint:null,achievements:[],endings:[],completions:0}))});
+ const host=await ctxA.newPage(),guest=await ctxB.newPage();hostPage=host;guestPage=guest;watch(host,'host');watch(guest,'guest');
+ await host.goto(base,{waitUntil:'domcontentloaded',timeout:120000});await host.waitForFunction(()=>document.querySelector('#menu')?.classList.contains('active'),null,{timeout:180000});await sleep(500);
+ 
+ await host.fill('#player-name','NOVA',{timeout:180000});await domClick(host,'#create-btn');
+ await host.waitForFunction(()=>document.querySelector('#lobby')?.classList.contains('active'),null,{timeout:180000});
+ const code=(await host.textContent('#room-code')).trim();console.log('ROOM_CODE',code);
+ if(!/^[A-Z0-9]{8}$/.test(code))throw new Error('invalid room code '+code);
+ await guest.goto(`${base}&room=${code}`,{waitUntil:'domcontentloaded',timeout:120000});await guest.waitForFunction(()=>document.querySelector('#menu')?.classList.contains('active'),null,{timeout:180000});
+ await guest.fill('#player-name','KAI',{timeout:180000});await domClick(guest,'#join-btn');
+ await guest.waitForFunction(()=>document.querySelector('#lobby')?.classList.contains('active'),null,{timeout:180000});
+ await host.waitForFunction(()=>document.querySelector('#lobby-players')?.textContent?.includes('KAI'),null,{timeout:180000});
+ 
+ await ctxA.grantPermissions(['clipboard-read','clipboard-write','microphone'],{origin:new URL(base).origin});await ctxB.grantPermissions(['microphone'],{origin:new URL(base).origin});
+ await domClick(host,'#copy-code');await sleep(400);const copiedCode=await host.evaluate(()=>navigator.clipboard.readText());console.log('COPY_CODE',copiedCode);if(copiedCode!==code)throw new Error('copy code mismatch');
+ await domClick(host,'#copy-link');await sleep(400);const copiedLink=await host.evaluate(()=>navigator.clipboard.readText());console.log('COPY_LINK',copiedLink);if(!copiedLink.includes('room='+code))throw new Error('copy link mismatch');
+
+ await domClick(host,'#ready-btn');await domClick(guest,'#ready-btn');
+ await host.waitForFunction(()=>!document.querySelector('#start-btn').disabled,null,{timeout:180000});
+ await domClick(host,'#start-btn');
+ await host.waitForFunction(()=>window.__TFF_TEST__?.isInGame(),null,{timeout:180000});
+ await guest.waitForFunction(()=>window.__TFF_TEST__?.isInGame(),null,{timeout:180000});
+ await sleep(600);
+ const before=await host.evaluate(()=>window.__TFF_TEST__.getPlayer());
+ await host.keyboard.down('w');
+ let after=before;
+ for(let i=0;i<40;i++){await sleep(500);after=await host.evaluate(()=>window.__TFF_TEST__.getPlayer());if(Math.hypot(after.x-before.x,after.z-before.z)>=.5)break}
+ await host.keyboard.up('w');
+ console.log('HOST_MOVE',before,after);
+ if(Math.hypot(after.x-before.x,after.z-before.z)<.5)throw new Error('host movement did not change position');
+ 
+ 
+ // Stage 2: asymmetric puzzle synchronization through real data channels
+ const codes=await host.evaluate(()=>{const s=window.__TFF_TEST__.getState();return{host:s.data.hostCode,guest:s.data.guestCode}});
+ await host.evaluate(c=>window.__TFF_TEST__.terminal('ch1-host-keypad',c),codes.host);
+ await guest.evaluate(c=>window.__TFF_TEST__.terminal('ch1-guest-keypad',c),codes.guest);
+ await host.waitForFunction(()=>window.__TFF_TEST__.getState().step===1,null,{timeout:180000});
+ await guest.waitForFunction(()=>window.__TFF_TEST__.getState().step===1,null,{timeout:180000});
+ await host.evaluate(()=>window.__TFF_TEST__.interact('ch1-host-switch'));
+ await guest.evaluate(()=>window.__TFF_TEST__.interact('ch1-guest-switch'));
+ await guest.waitForFunction(()=>window.__TFF_TEST__.getState().flags.doorOpen===true,null,{timeout:180000});
+ console.log('PUZZLE_SYNC_PASS');
+ await host.evaluate(()=>window.__TFF_TEST__.ping());
+ await guest.waitForFunction(()=>document.querySelector('#toast-stack')?.textContent?.includes('Ping'),null,{timeout:180000});
+ await guest.evaluate(()=>window.__TFF_TEST__.quickChat('Bấm cùng lúc nhé.'));
+ await host.waitForFunction(()=>document.querySelector('#toast-stack')?.textContent?.includes('Bấm cùng lúc'),null,{timeout:180000});
+ console.log('PING_QUICKCHAT_PASS');
+ await domClick(host,'#voice-btn');await domClick(guest,'#voice-btn');await host.waitForFunction(()=>window.__TFF_TEST__.voiceState().on,null,{timeout:180000});await guest.waitForFunction(()=>window.__TFF_TEST__.voiceState().on,null,{timeout:180000});await sleep(600);
+ const voice=await Promise.all([host.evaluate(()=>window.__TFF_TEST__.voiceState()),guest.evaluate(()=>window.__TFF_TEST__.voiceState())]);
+ console.log('VOICE_STATE',JSON.stringify(voice));if(!voice.every(v=>v.on))throw new Error('voice did not enable with fake media');
+ await host.evaluate(()=>window.__TFF_TEST__.teleport(-5,9.4,-1.12));await guest.evaluate(()=>window.__TFF_TEST__.teleport(2.5,7,0.6));await sleep(700);
+ 
+
+ // Full room / version mismatch / wrong code in a third context.
+ // Generous waits: with three SwiftShader pages sharing the CPU, one WebRTC
+ // negotiation alone was measured at ~30-50s; 90s made this flake.
+ const ctxC=await browser.newContext({viewport:{width:480,height:270}});
+ await ctxC.addInitScript(()=>{window.__TFF_CONFIG__={iceServers:[{urls:'turn:127.0.0.1:3478?transport=tcp',username:'tff',credential:'testpass'}],iceTransportPolicy:'relay',signaling:{host:'127.0.0.1',port:9000,path:'/tff',secure:false}};localStorage.setItem('tff.save.v1',JSON.stringify({settings:{lang:'vi',quality:'low',fov:74,sensitivity:1,invertY:false,headBob:true,cameraShake:true,subtitles:true,master:.8,music:.5,sfx:.8,ambience:.6,voice:.9},profile:{name:'Người thứ ba',avatar:'✦',color:'#62ffb5'},unlockedChapter:1,checkpoint:null,achievements:[],endings:[],completions:0}))});
+ const third=await ctxC.newPage();thirdPage=third;watch(third,'third');
+ await third.goto(`${base}&room=${code}`,{waitUntil:'domcontentloaded',timeout:300000});
+ await third.waitForFunction(()=>document.querySelector('#menu')?.classList.contains('active')&&window.__TFF_TEST__,null,{timeout:240000});
+ await domClick(third,'#join-btn');
+ await third.waitForFunction(()=>document.querySelector('#menu-status')?.textContent?.includes('đủ 2'),null,{timeout:240000});
+ console.log('FULL_ROOM_PASS');
+ await third.evaluate(()=>{window.__TFF_CONFIG__.protocolVersion=999;window.__TFF_TEST__.joinRoom(document.querySelector('#join-code').value)});
+ await third.waitForFunction(()=>document.querySelector('#menu-status')?.textContent?.includes('không tương thích'),null,{timeout:240000});
+ console.log('VERSION_MISMATCH_PASS');
+ await third.evaluate(()=>{delete window.__TFF_CONFIG__.protocolVersion;window.__TFF_TEST__.joinRoom('ZZZZZZZZ')});
+ await third.waitForFunction(()=>document.querySelector('#menu-status')?.textContent?.includes('Không tìm thấy phòng'),null,{timeout:240000});
+ console.log('WRONG_CODE_PASS');
+ await ctxC.close();
+ // Disconnect + reconnect with same session token, state resync from host
+ await guest.evaluate(()=>window.__TFF_TEST__.forceDisconnect());
+ await host.waitForFunction(()=>!document.querySelector('#disconnect')?.classList.contains('hidden'),null,{timeout:180000});
+ await guest.waitForFunction(()=>!document.querySelector('#disconnect')?.classList.contains('hidden'),null,{timeout:180000});
+ console.log('DISCONNECT_DETECTED_PASS');
+ await domClick(guest,'#reconnect-btn');
+ await guest.waitForFunction(()=>window.__TFF_TEST__.isInGame()&&window.__TFF_TEST__.getState().step===2,null,{timeout:180000});
+ await host.waitForFunction(()=>document.querySelector('#disconnect')?.classList.contains('hidden'),null,{timeout:180000});
+ console.log('RECONNECT_RESYNC_PASS');
+ await guest.evaluate(()=>window.__TFF_TEST__.leave());
+ await host.waitForFunction(()=>!document.querySelector('#disconnect')?.classList.contains('hidden'),null,{timeout:180000});
+ console.log('LEAVE_PASS');
+ const metrics=await host.evaluate(()=>window.__TFF_TEST__.metrics());console.log('METRICS',JSON.stringify(metrics));
+ console.log('CONSOLE_ERRORS',JSON.stringify(errors));
+ if(errors.length)throw new Error('console errors: '+errors.join(' | '));
+ console.log('E2E_STAGE1_PASS');console.log('E2E_STAGE2_PASS');
+}catch(e){console.error('E2E_FAIL',e);console.error('CONSOLE_ERRORS',JSON.stringify(errors));for(const [n,pg] of [['host',hostPage],['guest',guestPage],['third',thirdPage]]){try{console.error(n.toUpperCase()+'_DOM',await pg.evaluate(()=>({menu:document.querySelector('#menu')?.className,lobby:document.querySelector('#lobby')?.className,status:document.querySelector('#menu-status')?.textContent,lobbyStatus:document.querySelector('#lobby-status')?.textContent,players:document.querySelector('#lobby-players')?.textContent,code:document.querySelector('#join-code')?.value,role:window.__TFF_TEST__?.getRole(),room:window.__TFF_TEST__?.getRoomCode(),net:window.__TFF_TEST__?.getNet()})))}catch(e){console.error(n,'diag fail',e.message)}}console.error('SERVER_LOG',serverLog);process.exitCode=1}
+finally{await Promise.race([browser?.close().catch(()=>{}),sleep(5000)]);try{process.kill(-server.pid,'SIGKILL')}catch{}try{process.kill(-peerServer.pid,'SIGKILL')}catch{}try{process.kill(-turnServer.pid,'SIGKILL')}catch{}setTimeout(()=>process.exit(process.exitCode||0),300)}
