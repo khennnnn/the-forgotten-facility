@@ -106,9 +106,9 @@ import { readFileSync } from 'node:fs';
 import { EVENT_EN, echoChoiceEpilogue, localizeEventText, partnerCardLabel, privateClueForLang } from '../src/game/content';
 import type { BilingualGameEvent } from '../src/game/state';
 describe('rebuild6 version, partner card, EN events, private clues',()=>{
- it('menu version is synced to 0.14.0',()=>{
+ it('menu version is synced to package version',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  expect(html).toContain('id="version-label">v0.14.0<');
+  const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));expect(html).toContain(`id="version-label">v${pkg.version} TEST<`);
   expect(html).not.toContain('v0.6.0');
  });
  it('partner card never duplicates the callsign',()=>{

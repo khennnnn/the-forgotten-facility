@@ -1,7 +1,5 @@
 # THE FORGOTTEN FACILITY
 
-> **TEST BUILD 0.22.0** — bản chơi thử để kiểm chứng kết nối/gameplay, chưa phải v1.0.0 hay bản flagship cuối. Đồ họa vẫn đang được rebuild.
-
 Original first-person 3D online co-op web game for exactly two players on two different PCs. Wake up in an underground research facility controlled by ECHO; each player sees different information and must communicate to progress.
 
 ## Run locally
@@ -21,7 +19,7 @@ Open the Vite URL, create a private room, send the 8-character code or invite li
 ## Notes
 - PC keyboard/mouse + Pointer Lock. Vietnamese default, English toggle.
 - PeerJS/WebRTC public signaling, host-authoritative, no account and no game backend. Host tab must stay open; strict NAT may require a configured TURN service (see `.env.example`, never commit credentials).
-- GitHub Pages deployment via `.github/workflows/pages.yml` (test build 0.22.0).
+- TEST BUILD 0.23.0 is deployed on GitHub Pages; not v1.0.0, graphics rebuild continues. Click the in-game prompt to lock mouse; right-click toggles cursor show/hide; hold left mouse and drag as fallback; Esc pauses. Background music starts after the first click/key press due to browser autoplay policy.
 
 ## Chơi ngay / Play
 

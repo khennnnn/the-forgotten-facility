@@ -14,13 +14,23 @@ const sphere = (mat: THREE.Material, x: number, y: number, z: number, r: number,
 const capsule = (mat: THREE.Material, x: number, y: number, z: number, r: number, len: number): THREE.Mesh =>
   mesh(new THREE.CapsuleGeometry(r, len, 1, 7), mat, x, y, z);
 const torus = (mat: THREE.Material, x: number, y: number, z: number, r: number, tubeR: number): THREE.Mesh =>
-  mesh(new THREE.TorusGeometry(r, tubeR, 5, 16), mat, x, y, z);
+  mesh(new THREE.TorusGeometry(r, tubeR, 5, 14), mat, x, y, z);
 
 /**
  * Partner character for THE FORGOTTEN FACILITY — average-build adult field technician
  * (~1.80 m with helmet, head+helmet ≈ 1/6.8 of height) in a layered fabric
  * suit with a compact pack.
  *
+ * Rebuild 29 (audit rebuild28: tube arms, light mannequin): loft rings
+ * gain front/back/inner/outer shaping, so limbs are anatomical
+ * cross-sections (deltoid/biceps out, inner arm and inner thigh flat,
+ * quad forward, calf behind a flat shin) instead of ellipses; hands
+ * lengthen with tapered fingers; palette moves to warm charcoal/taupe
+ * cloth, cool dark trousers, warm gunmetal, worn tan helmet and real
+ * leather (clearcoat grain) for harness/gloves/boots; visor reflection
+ * is smoked bronze, pack/harness slim down, pelvis front panel seats
+ * on the trousers instead of floating as an apron. Segment caps drop
+ * (shell 12x8, visor 16x8) to pay for the added seams/straps.
  * Rebuild 28 (front audit rebuild27: still tube arms, egg helmet/box
  * visor, tube pelvis/thighs, mannequin; character alone 64.9k tris /
  * 168 meshes): helmet wider+lower with a shorter, wider-wrap visor;
@@ -111,7 +121,16 @@ const V3 = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3
 // Geometry helpers
 // ---------------------------------------------------------------------------
 
-interface Ring { y: number; rx: number; rz: number; cx?: number; cz?: number }
+interface Ring {
+  y: number; rx: number; rz: number; cx?: number; cz?: number;
+  // Anatomical cross-section shaping (rebuild 29): multipliers for the
+  // front/back halves and, when the loft knows its body side, the
+  // outer/inner halves. Blended smoothly around the ring, so a thigh
+  // is quad-forward with a flat inner face, a calf sits behind a flat
+  // shin and an upper arm is deltoid-out / flat against the torso —
+  // never a plain ellipse tube.
+  front?: number; back?: number; outer?: number; inner?: number;
+}
 
 /**
  * Lofted surface through elliptical rings (bottom → top). `power` < 1 makes a
@@ -119,7 +138,7 @@ interface Ring { y: number; rx: number; rz: number; cx?: number; cz?: number }
  * Vertex colour carries soft AO at the ends plus a warm dust tint low down,
  * so layers separate by value without bright piping.
  */
-function loft(mat: THREE.Material, rings: Ring[], segIn = 14, power = 1): THREE.Mesh {
+function loft(mat: THREE.Material, rings: Ring[], segIn = 14, power = 1, side = 0): THREE.Mesh {
   const seg = Math.min(segIn, 12);
   const sp = (v: number): number => Math.sign(v) * Math.pow(Math.abs(v), power);
   const pos: number[] = [];
@@ -131,7 +150,17 @@ function loft(mat: THREE.Material, rings: Ring[], segIn = 14, power = 1): THREE.
     const endShade = 0.9 + 0.1 * Math.sin(Math.min(1, Math.max(0, v)) * Math.PI) ** 0.6;
     for (let i = 0; i <= seg; i++) {
       const th = -Math.PI / 2 + (i / seg) * Math.PI * 2;
-      pos.push((r.cx ?? 0) + r.rx * sp(Math.cos(th)), r.y, (r.cz ?? 0) + r.rz * sp(Math.sin(th)));
+      const cosT = Math.cos(th);
+      const sinT = Math.sin(th);
+      const blend = (a: number, b: number, t: number): number => {
+        const k = t * t * (3 - 2 * t);
+        return a + (b - a) * k;
+      };
+      const xScale = side === 0 ? 1
+        : blend(r.inner ?? 1, r.outer ?? 1, 0.5 + 0.5 * cosT * side);
+      const zScale = blend(r.back ?? 1, r.front ?? 1, 0.5 + 0.5 * sinT);
+      pos.push((r.cx ?? 0) + r.rx * xScale * sp(cosT), r.y,
+        (r.cz ?? 0) + r.rz * zScale * sp(sinT));
       uv.push((i / seg) * 3, r.y * 4);
       // Directional form shading baked per-vertex: front (+z) lit,
       // flanks mid, back and the underside of each ring in shade, so
@@ -143,7 +172,9 @@ function loft(mat: THREE.Material, rings: Ring[], segIn = 14, power = 1): THREE.
       // so every loft reads as sewn cloth panels, not a smooth tube
       const sideSeam = Math.pow(Math.abs(Math.cos(th)), 26) * 0.16;
       const frontSeam = Math.pow(Math.max(0, front), 42) * 0.07;
-      const shade = endShade * form * (1 - sideSeam - frontSeam)
+      // inner-limb AO: armpit / inner thigh / inner forearm sit in shade
+      const innerAO = side === 0 ? 0 : Math.max(0, -cosT * side - 0.25) * 0.16;
+      const shade = endShade * form * (1 - sideSeam - frontSeam - innerAO)
         * (1 + Math.sin(th * 3 + r.y * 9) * 0.016);
       const dust = Math.max(0, 0.32 - v) * 0.14;
       col.push(shade * (1 + dust * 0.1), shade * (1 + dust * 0.03), shade * (1 - dust * 0.12));
@@ -237,7 +268,7 @@ function shell(
   mat: THREE.Material, r: number,
   phiStart: number, phiLength: number, thetaStart: number, thetaLength: number,
 ): THREE.Mesh {
-  return mesh(new THREE.SphereGeometry(r, 13, 9, phiStart, phiLength, thetaStart, thetaLength), mat);
+  return mesh(new THREE.SphereGeometry(r, 12, 8, phiStart, phiLength, thetaStart, thetaLength), mat);
 }
 
 /** Reshape a mesh vertex by vertex (jaw taper, helmet flare). Own geometry only. */
@@ -415,20 +446,20 @@ function fabricTextures(): { map: THREE.DataTexture; bump: THREE.DataTexture; ro
       const blotch = sample(gBlotch, 5, x, y);
       const grime = sample(gGrime, 18, x, y);
       const fibre = sample(gFibre, 96, x, y);
-      const dust = smooth(0.74, 0.96, blotch);
-      const dirt = smooth(0.76, 0.97, grime) * 0.5;
+      const dust = smooth(0.7, 0.95, blotch);
+      const dirt = smooth(0.72, 0.96, grime) * 0.65;
       const streak = sample(gGrime, 18, x, Math.floor(y / 6) * 6);
-      const base = 214 + weave * 2.2 + (fibre - 0.5) * 13 + (blotch - 0.5) * 24
-        + dust * 10 - dirt * 16 - ripstop * 6 - Math.max(0, streak - 0.72) * 26;
+      const base = 210 + weave * 2.2 + (fibre - 0.5) * 16 + (blotch - 0.5) * 36
+        + dust * 13 - dirt * 21 - ripstop * 6 - Math.max(0, streak - 0.68) * 34;
       const o = (y * n + x) * 4;
-      mapData[o] = Math.max(0, Math.min(255, base * (1 + dust * 0.03 - dirt * 0.015)));
+      mapData[o] = Math.max(0, Math.min(255, base * (1 + dust * 0.05 - dirt * 0.01)));
       mapData[o + 1] = Math.max(0, Math.min(255, base * (1 + dust * 0.015)));
-      mapData[o + 2] = Math.max(0, Math.min(255, base * (1 - dust * 0.035 + dirt * 0.02)));
+      mapData[o + 2] = Math.max(0, Math.min(255, base * (1 - dust * 0.06 + dirt * 0.015)));
       mapData[o + 3] = 255;
       const h = 128 + weave * 1.9 + (fibre - 0.5) * 22 - ripstop * 18 - dirt * 9;
       bumpData[o] = bumpData[o + 1] = bumpData[o + 2] = Math.max(0, Math.min(255, h));
       bumpData[o + 3] = 255;
-      const r = 238 - dust * 20 + dirt * 5 + (fibre - 0.5) * 9;
+      const r = 232 - dust * 36 + dirt * 9 + (fibre - 0.5) * 14;
       roughData[o] = roughData[o + 1] = roughData[o + 2] = Math.max(0, Math.min(255, r));
       roughData[o + 3] = 255;
     }
@@ -474,13 +505,13 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     }
     const m = new THREE.MeshPhysicalMaterial({
       color: c, roughness: rough, metalness: 0,
-      sheen: 0.38, sheenRoughness: 0.55,
+      sheen: 0.27, sheenRoughness: 0.62,
       sheenColor: new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.12),
       envMapIntensity: 0.5, vertexColors: true,
     });
     m.map = fabric.map;
     m.bumpMap = fabric.bump;
-    m.bumpScale = 0.07;
+    m.bumpScale = 0.045;
     m.roughnessMap = fabric.rough;
     return m;
   };
@@ -491,36 +522,58 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     });
     if (!low) {
       m.bumpMap = fabric.bump;
-      m.bumpScale = 0.006;
+      m.bumpScale = 0.014;
       m.roughnessMap = fabric.rough;
     }
     m.side = THREE.DoubleSide;
     return m;
   };
-  const jacket = cloth(0x55663f);        // sage/olive fabric shell jacket
-  const jacketDark = cloth(0x333f2a);    // yoke, collar, shadow panels
-  const undersuit = cloth(0x201d1a, 0.92); // warm near-black joint bellows
-  const trousers = cloth(0x434c35);      // darker olive-charcoal trousers
-  const trousersDark = cloth(0x333b29);  // knee/shin cloth, pockets, folds
-  const packMat = cloth(0x3f4834);       // olive canvas pack
-  const packDark = cloth(0x333a2a);
-  const strapMat = cloth(0x3d2817, 0.78); // brown leather/webbing harness
-  const vestMat = hard(0x6d7a72, 0.42, 0.45);  // gunmetal chest armour plates
-  const vestDark = hard(0x39423c, 0.48, 0.4); // darker armour layer
-  const plateMat = hard(0x55605a, 0.44, 0.45); // limb/knee/shin armour, buckles
-  const armorMat = hard(0x8a7a5c, 0.36, 0.8);  // worn brass hardware
-  const gloveMat = cloth(0x41352a, 0.72);      // dark-brown leather gloves
-  const gloveDark = cloth(0x2f261e, 0.78);
-  const bootMat = cloth(0x4e3a2a, 0.5);        // brown leather boots
-  const rubber = cloth(0x171615, 0.95);
-  const helmetMat = hard(0xa2936f, 0.5, 0.22); // sand/tan helmet shell
-  const helmetDark = hard(0x454b47, 0.52, 0.3); // gunmetal crown/cheek plates
-  const maskMat = hard(0x2e3236, 0.48, 0.45);
-  const tankMat = hard(0x7d7462, 0.34, 0.7);   // brushed worn-metal canister
+  // Leather: clearcoat grain over the fabric bump, no weave map/sheen —
+  // harness, gloves and boots must not read as dyed cloth (rebuild 29).
+  const leather = (c: number, rough = 0.6): THREE.MeshStandardMaterial => {
+    if (low) {
+      return new THREE.MeshStandardMaterial({
+        color: c, roughness: rough, metalness: 0, vertexColors: true,
+      });
+    }
+    const m = new THREE.MeshPhysicalMaterial({
+      color: c, roughness: rough, metalness: 0,
+      clearcoat: 0.22, clearcoatRoughness: 0.55,
+      envMapIntensity: 0.55, vertexColors: true,
+    });
+    m.bumpMap = fabric.bump;
+    m.bumpScale = 0.028;
+    m.roughnessMap = fabric.rough;
+    return m;
+  };
+  // Mature field palette (rebuild 29): warm charcoal/taupe jacket,
+  // cooler dark trousers, warm gunmetal armour, worn tan helmet,
+  // dark-brown leather. No sage/olive uniform, no pale grey mannequin,
+  // no hospital teal anywhere on the body.
+  const jacket = cloth(0x554b3c);        // warm taupe-charcoal shell jacket
+  const jacketDark = cloth(0x383126);    // yoke, collar, shadow panels
+  const undersuit = cloth(0x1f1c19, 0.92); // warm near-black joint bellows
+  const trousers = cloth(0x3a3d34);      // cool dark slate-olive trousers
+  const trousersDark = cloth(0x2c2f28);  // knee/shin cloth, pockets, folds
+  const packMat = cloth(0x474034);       // umber canvas pack
+  const packDark = cloth(0x353027);
+  const strapMat = leather(0x4b301c, 0.62); // brown leather harness
+  const vestMat = hard(0x625d52, 0.38, 0.55);  // warm gunmetal chest plates
+  const vestDark = hard(0x35332e, 0.44, 0.5); // darker armour layer
+  const plateMat = hard(0x6a6455, 0.4, 0.55); // limb/knee/shin armour, buckles
+  const armorMat = hard(0x8a6f42, 0.32, 0.85);  // worn brass hardware
+  const gloveMat = leather(0x43301f, 0.58);      // dark-brown leather gloves
+  const gloveDark = leather(0x2e2117, 0.64);
+  const bootMat = leather(0x4a3320, 0.48);        // brown leather boots
+  const rubber = cloth(0x191716, 0.95);
+  const helmetMat = hard(0x877455, 0.46, 0.25); // worn tan helmet shell
+  const helmetDark = hard(0x3d3a33, 0.48, 0.35); // warm gunmetal crown/cheek
+  const maskMat = hard(0x2c2a26, 0.44, 0.5);
+  const tankMat = hard(0x7a6f5c, 0.3, 0.75);   // brushed worn-metal canister
   const darkHead = new THREE.MeshStandardMaterial({
     color: 0x2b1f16, roughness: 0.92, emissive: 0x090504, emissiveIntensity: 0.3,
   }); // shadowed face form behind the visor, never a lit mannequin head
-  const orangeMat = cloth(0xb45f22, 0.85); // burnt orange tabs, readable
+  const orangeMat = cloth(0xa8561f, 0.85); // burnt orange tabs, readable
   // Player-colour accent must READ (role ID): only slightly deepened,
   // with a faint emissive lift so it survives facility lighting.
   const accentMat = new THREE.MeshStandardMaterial({
@@ -578,24 +631,25 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
         vec3 R = reflect(-V, N);
         float horizon = smoothstep(-0.5, 0.7, R.y);
         float horizonBand = smoothstep(0.16, 0.0, abs(R.y - 0.04));
-        vec3 deep = vec3(0.01, 0.028, 0.04);
-        // reflected room: cool sky above, warm floor bounce below, bright
-        // horizon line of facility lights — reads head-on, not a black TV
-        vec3 sky = mix(vec3(0.03, 0.022, 0.014), vec3(0.055, 0.095, 0.11), horizon);
-        vec3 col = deep + sky * (0.4 + fres * 1.2) + vec3(0.012, 0.028, 0.034) * smoothstep(0.15, 0.95, vUv.y);
-        col += vec3(0.07, 0.1, 0.105) * horizonBand * (0.3 + fres * 0.9);
+        vec3 deep = vec3(0.012, 0.01, 0.008);
+        // reflected room: warm ceiling wash above, amber floor bounce
+        // below, bright horizon line of facility lights — smoked bronze
+        // glass that reads head-on, never teal, never a black TV
+        vec3 sky = mix(vec3(0.035, 0.024, 0.014), vec3(0.07, 0.072, 0.066), horizon);
+        vec3 col = deep + sky * (0.4 + fres * 1.25) + vec3(0.03, 0.024, 0.014) * smoothstep(0.15, 0.95, vUv.y);
+        col += vec3(0.11, 0.075, 0.035) * horizonBand * (0.3 + fres * 0.9);
         // key-light streak sliding across the bend
         vec3 L = normalize(vec3(-0.45, 0.75, 0.55));
         float spec = pow(max(dot(R, L), 0.0), 26.0);
-        col += vec3(0.4, 0.46, 0.48) * spec * 0.75;
+        col += vec3(0.5, 0.44, 0.36) * spec * 0.85;
         float bandPos = vUv.x * 1.3 + vUv.y * 0.5 + fres * 0.4;
         float band = smoothstep(0.4, 0.0, abs(bandPos - 0.96));
-        col += vec3(0.07, 0.11, 0.115) * band * band * 0.8;
+        col += vec3(0.1, 0.08, 0.05) * band * band * 0.8;
         float bounce = smoothstep(0.4, 0.0, vUv.y);
-        col += vec3(0.012, 0.02, 0.02) * bounce * (0.3 + fres);
+        col += vec3(0.026, 0.017, 0.009) * bounce * (0.3 + fres);
         // faint etched marker only — no glowing HUD on the glass
         float hudLine = smoothstep(0.008, 0.0, abs(vUv.y - 0.88 + sin(vUv.x * 3.14159) * 0.02));
-        col += vec3(0.02, 0.05, 0.055) * hudLine * (0.8 + 0.2 * sin(uTime * 1.7));
+        col += vec3(0.06, 0.04, 0.015) * hudLine * (0.8 + 0.2 * sin(uTime * 1.7));
         float edge = smoothstep(0.0, 0.13, vUv.x) * smoothstep(1.0, 0.87, vUv.x)
           * smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.9, vUv.y);
         col *= 0.55 + 0.45 * edge;
@@ -617,21 +671,21 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   pelvis.position.y = 0.974;
   body.add(pelvis);
   pelvis.add(loft(trousers, [
-    { y: -0.058, rx: 0.076, rz: 0.054, cz: -0.024 }, // crotch high + back: no pouch
-    { y: -0.028, rx: 0.118, rz: 0.072, cz: -0.018 }, // seat curve lives at the back
-    { y: 0.012, rx: 0.141, rz: 0.079, cz: -0.011 },  // hip bones 28.2 cm, flat front
-    { y: 0.062, rx: 0.139, rz: 0.081, cz: -0.008 },
-    { y: 0.112, rx: 0.133, rz: 0.081, cz: -0.005 },
-    { y: 0.16, rx: 0.124, rz: 0.078 },
+    { y: -0.058, rx: 0.074, rz: 0.054, cz: -0.024, front: 0.84, back: 1.04 },
+    { y: -0.028, rx: 0.116, rz: 0.072, cz: -0.018, front: 0.86, back: 1.07 }, // seat at back
+    { y: 0.012, rx: 0.14, rz: 0.079, cz: -0.011, front: 0.88, back: 1.06 },  // hip bones, flat front
+    { y: 0.062, rx: 0.138, rz: 0.081, cz: -0.008, front: 0.9, back: 1.05 },
+    { y: 0.112, rx: 0.132, rz: 0.081, cz: -0.005, front: 0.92, back: 1.03 },
+    { y: 0.16, rx: 0.122, rz: 0.078, front: 0.94, back: 1.0 },
   ], 16, 1.3)); // power >1 flattens front/back planes like real trousers
   // hip belt the harness load runs into, with padded side wings
   pelvis.add(loft(strapMat, [
-    { y: 0.098, rx: 0.136, rz: 0.086, cz: -0.004 },
-    { y: 0.12, rx: 0.138, rz: 0.088, cz: -0.004 },
-    { y: 0.142, rx: 0.133, rz: 0.084, cz: -0.003 },
+    { y: 0.098, rx: 0.134, rz: 0.086, cz: -0.004, front: 0.92, back: 1.02 },
+    { y: 0.12, rx: 0.136, rz: 0.088, cz: -0.004, front: 0.92, back: 1.02 },
+    { y: 0.142, rx: 0.131, rz: 0.084, cz: -0.003, front: 0.92, back: 1.0 },
   ], 16, 1.24)); // belt inside the hip line — never the widest thing
   const beltBuckle = roundedBox(armorMat, 0.058, 0.038, 0.02, 0.007);
-  beltBuckle.position.set(0, 0.12, 0.088);
+  beltBuckle.position.set(0, 0.12, 0.08);
   pelvis.add(beltBuckle);
   for (const side of [-1, 1] as const) {
     const wing = roundedBox(packDark, 0.026, 0.074, 0.125, 0.014);
@@ -640,13 +694,13 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     pelvis.add(wing);
     // slash pocket mouth + front hip crease: trousers, not an apron slab
     const slash = tube(trousersDark, [
-      V3(side * 0.05, 0.052, 0.082), V3(side * 0.104, 0.01, 0.076), V3(side * 0.136, -0.03, 0.052),
+      V3(side * 0.05, 0.052, 0.066), V3(side * 0.104, 0.01, 0.062), V3(side * 0.134, -0.03, 0.046),
     ], 0.0028, 12);
     slash.castShadow = false;
     pelvis.add(slash);
     for (const lx of [0.064, 0.13]) {
       const loop = roundedBox(strapMat, 0.018, 0.046, 0.01, 0.004);
-      loop.position.set(side * lx, 0.12, lx < 0.09 ? 0.089 : 0.042);
+      loop.position.set(side * lx, 0.12, lx < 0.09 ? 0.08 : 0.042);
       loop.rotation.y = side * (lx < 0.09 ? 0.32 : 1.0);
       pelvis.add(loop);
     }
@@ -656,16 +710,16 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     (u, v) => {
       const a = lerp(-0.66, 0.66, u);
       const y = lerp(-0.05, 0.088, v);
-      const r = lerp(0.08, 0.09, v);
+      const r = lerp(0.062, 0.07, v); // seated ON the flat trouser front
       return V3(Math.sin(a) * r * 1.42, y, Math.cos(a) * r + 0.002);
     },
     (u, v) => {
       const a = lerp(-0.66, 0.66, u);
       const y = lerp(-0.05, 0.088, v);
-      const r = lerp(0.074, 0.084, v);
+      const r = lerp(0.056, 0.064, v);
       return V3(Math.sin(a) * r * 1.42, y, Math.cos(a) * r + 0.002);
     }));
-  const fly = tube(rubber, [V3(0, 0.086, 0.094), V3(0, 0.0, 0.09), V3(0, -0.048, 0.074)], 0.0032, 10);
+  const fly = tube(rubber, [V3(0, 0.086, 0.073), V3(0, 0.0, 0.068), V3(0, -0.048, 0.056)], 0.0032, 10);
   fly.castShadow = false;
   pelvis.add(fly);
   const rearPouch = roundedBox(packDark, 0.14, 0.095, 0.046, 0.018);
@@ -685,17 +739,17 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   chest.position.y = 1.084;
   body.add(chest);
   const torsoRings: Ring[] = [
-    { y: -0.13, rx: 0.138, rz: 0.092 },
-    { y: -0.05, rx: 0.14, rz: 0.094 },
-    { y: 0.02, rx: 0.127, rz: 0.086, cz: -0.006 },  // waist 25.4 cm, adult taper
-    { y: 0.09, rx: 0.138, rz: 0.092, cz: -0.002 },
-    { y: 0.16, rx: 0.164, rz: 0.106, cz: 0.004 },
-    { y: 0.23, rx: 0.178, rz: 0.114, cz: 0.007 },   // chest ~35.6 x 22.8 cm in jacket
-    { y: 0.29, rx: 0.177, rz: 0.112, cz: 0.005 },
-    { y: 0.34, rx: 0.168, rz: 0.104, cz: 0.002 },   // shoulder line stays wide
-    { y: 0.385, rx: 0.144, rz: 0.092 },             // trapezius slope, not a cone
-    { y: 0.425, rx: 0.108, rz: 0.078 },
-    { y: 0.455, rx: 0.074, rz: 0.064 },             // trapezius → neck
+    { y: -0.13, rx: 0.136, rz: 0.09, front: 0.96, back: 0.92 },
+    { y: -0.05, rx: 0.138, rz: 0.092, front: 0.96, back: 0.9 },
+    { y: 0.02, rx: 0.124, rz: 0.084, cz: -0.006, front: 0.96, back: 0.9 }, // waist, adult taper
+    { y: 0.09, rx: 0.136, rz: 0.09, cz: -0.002, front: 1.0, back: 0.89 },
+    { y: 0.16, rx: 0.16, rz: 0.104, cz: 0.004, front: 1.04, back: 0.88 },
+    { y: 0.23, rx: 0.174, rz: 0.112, cz: 0.007, front: 1.05, back: 0.88 }, // chest fwd, back flat
+    { y: 0.29, rx: 0.172, rz: 0.11, cz: 0.005, front: 1.04, back: 0.88 },
+    { y: 0.34, rx: 0.162, rz: 0.102, cz: 0.002, front: 1.0, back: 0.9 },  // slope begins
+    { y: 0.385, rx: 0.138, rz: 0.09, front: 0.96, back: 0.92 },           // trapezius slope
+    { y: 0.425, rx: 0.104, rz: 0.076, front: 0.94, back: 0.94 },
+    { y: 0.455, rx: 0.072, rz: 0.062 },             // trapezius → neck
   ];
   const torso = loft(jacket, torsoRings, 16, 0.99);
   torso.castShadow = false;
@@ -756,9 +810,9 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   // Rebuild 23: two pec panels with a real centre gap (jacket + zip
   // show through) and a narrower abdominal panel — one wide shell was
   // the rectangular slab in every front screenshot.
-  chest.add(torsoShell(0.98, 1.49, 0.152, 0.314, vestMat, 0.013, -0.045, 0.02, 0.014));
-  chest.add(torsoShell(1.65, 2.16, 0.152, 0.314, vestMat, 0.013, -0.045, 0.02, 0.014));
-  chest.add(torsoShell(1.09, 2.05, 0.045, 0.142, vestDark, 0.011, 0.012, 0.022, 0.008));
+  chest.add(torsoShell(0.98, 1.49, 0.152, 0.314, vestMat, 0.011, -0.045, 0.02, 0.016));
+  chest.add(torsoShell(1.65, 2.16, 0.152, 0.314, vestMat, 0.011, -0.045, 0.02, 0.016));
+  chest.add(torsoShell(1.09, 2.05, 0.045, 0.142, vestDark, 0.01, 0.012, 0.022, 0.01));
   // MOLLE webbing rows across the abdominal panel: sewn load-bearing
   // cloth over the plate, the opposite of a flat armour slab.
   for (const wy of [0.062, 0.092, 0.122]) {
@@ -766,7 +820,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     const nrm: THREE.Vector3[] = [];
     for (let i = 0; i <= 6; i++) {
       const x = lerp(-0.104, 0.104, i / 6);
-      pts.push(V3(x, wy - Math.abs(x) * 0.05, chestZ(x, wy, 0.015)));
+      pts.push(V3(x, wy - Math.abs(x) * 0.05, chestZ(x, wy, 0.013)));
       nrm.push(V3(x * 2.6, 0, 1));
     }
     chest.add(ribbon(jacketDark, pts, nrm, 0.017, 0.005, 20));
@@ -784,7 +838,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     const rowPts: THREE.Vector3[] = [];
     for (let i = 0; i <= 8; i++) {
       const qx = lerp(-0.115, 0.115, i / 8);
-      rowPts.push(V3(qx, qy - Math.abs(qx) * 0.06, chestZ(qx, qy, 0.0095)));
+      rowPts.push(V3(qx, qy - Math.abs(qx) * 0.06, chestZ(qx, qy, 0.013)));
     }
     const row = tube(vestDark, rowPts, 0.0026, 20);
     row.castShadow = false;
@@ -855,39 +909,39 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   const pack = new THREE.Group();
   chest.add(pack);
   pack.add(loft(packMat, [
-    { y: -0.07, rx: 0.096, rz: 0.04, cz: -0.138 },
-    { y: -0.01, rx: 0.114, rz: 0.05, cz: -0.141 },
-    { y: 0.13, rx: 0.116, rz: 0.052, cz: -0.142 },
-    { y: 0.27, rx: 0.112, rz: 0.05, cz: -0.141 },
-    { y: 0.37, rx: 0.102, rz: 0.045, cz: -0.138 },
-    { y: 0.425, rx: 0.08, rz: 0.037, cz: -0.134 },
+    { y: -0.07, rx: 0.09, rz: 0.038, cz: -0.136 },
+    { y: -0.01, rx: 0.106, rz: 0.047, cz: -0.139 },
+    { y: 0.13, rx: 0.108, rz: 0.049, cz: -0.14 },
+    { y: 0.27, rx: 0.104, rz: 0.047, cz: -0.139 },
+    { y: 0.37, rx: 0.096, rz: 0.042, cz: -0.136 },
+    { y: 0.425, rx: 0.076, rz: 0.035, cz: -0.132 },
   ], 22, 0.88));
-  const lid = roundedBox(trousersDark, 0.162, 0.066, 0.094, 0.028);
-  lid.position.set(0, 0.415, -0.14);
+  const lid = roundedBox(trousersDark, 0.15, 0.06, 0.088, 0.026);
+  lid.position.set(0, 0.41, -0.138);
   lid.rotation.x = 0.08;
   pack.add(lid);
   pack.add(loft(trousersDark, [
-    { y: 0.0, rx: 0.068, rz: 0.024, cz: -0.2 },
-    { y: 0.08, rx: 0.084, rz: 0.03, cz: -0.203 },
-    { y: 0.16, rx: 0.082, rz: 0.029, cz: -0.202 },
-    { y: 0.21, rx: 0.064, rz: 0.022, cz: -0.198 },
+    { y: 0.0, rx: 0.062, rz: 0.022, cz: -0.192 },
+    { y: 0.08, rx: 0.078, rz: 0.028, cz: -0.195 },
+    { y: 0.16, rx: 0.076, rz: 0.027, cz: -0.194 },
+    { y: 0.21, rx: 0.06, rz: 0.02, cz: -0.19 },
   ], 20, 0.88));
   // one slim canister in a right side sleeve — inside the pack silhouette
-  pack.add(capsule(tankMat, 0.106, 0.24, -0.166, 0.03, 0.2));
+  pack.add(capsule(tankMat, 0.098, 0.24, -0.164, 0.027, 0.2));
   pack.add(loft(packDark, [
-    { y: 0.03, rx: 0.035, rz: 0.035, cx: 0.106, cz: -0.166 },
-    { y: 0.15, rx: 0.037, rz: 0.037, cx: 0.106, cz: -0.166 },
-    { y: 0.31, rx: 0.035, rz: 0.035, cx: 0.106, cz: -0.166 },
+    { y: 0.03, rx: 0.032, rz: 0.032, cx: 0.098, cz: -0.164 },
+    { y: 0.15, rx: 0.034, rz: 0.034, cx: 0.098, cz: -0.164 },
+    { y: 0.31, rx: 0.032, rz: 0.032, cx: 0.098, cz: -0.164 },
   ], 16));
-  pack.add(cyl(maskMat, 0.106, 0.395, -0.166, 0.01, 0.032, 10));
-  const valveWheel = torus(maskMat, 0.106, 0.416, -0.166, 0.015, 0.004);
+  pack.add(cyl(maskMat, 0.098, 0.395, -0.164, 0.01, 0.032, 10));
+  const valveWheel = torus(maskMat, 0.098, 0.416, -0.164, 0.015, 0.004);
   valveWheel.rotation.x = Math.PI / 2;
   pack.add(valveWheel);
   // compression straps + accent tab + carry handle on the back face
   for (const side of [-1, 1] as const) {
     pack.add(ribbon(strapMat,
-      [V3(side * 0.06, 0.43, -0.18), V3(side * 0.06, 0.27, -0.21),
-        V3(side * 0.06, 0.05, -0.214), V3(side * 0.06, -0.08, -0.178)],
+      [V3(side * 0.055, 0.43, -0.172), V3(side * 0.055, 0.27, -0.198),
+        V3(side * 0.055, 0.05, -0.2), V3(side * 0.055, -0.08, -0.17)],
       [V3(0, 0.4, -1), V3(0, 0, -1), V3(0, 0, -1), V3(0, -0.4, -1)],
       0.024, 0.005, 18));
   }
@@ -895,35 +949,35 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   // tombstone slab read from back/side (rebuild 23 audit).
   for (const sy of [0.3, 0.04]) {
     pack.add(ribbon(strapMat,
-      [V3(-0.118, sy, -0.128), V3(-0.07, sy - 0.006, -0.188), V3(0, sy - 0.01, -0.196),
-        V3(0.07, sy - 0.006, -0.188), V3(0.118, sy, -0.128)],
+      [V3(-0.11, sy, -0.124), V3(-0.065, sy - 0.006, -0.18), V3(0, sy - 0.01, -0.188),
+        V3(0.065, sy - 0.006, -0.18), V3(0.11, sy, -0.124)],
       [V3(-0.8, 0, -0.6), V3(-0.35, 0, -1), V3(0, 0, -1), V3(0.35, 0, -1), V3(0.8, 0, -0.6)],
       0.03, 0.006, 20));
   }
   // Asymmetric outer pocket + diagonal compression strap so the back
   // is layered kit, not a tombstone slab (rebuild 26).
   pack.add(loft(packDark, [
-    { y: -0.02, rx: 0.052, rz: 0.026, cx: -0.038, cz: -0.208 },
-    { y: 0.07, rx: 0.06, rz: 0.032, cx: -0.038, cz: -0.212 },
-    { y: 0.17, rx: 0.058, rz: 0.031, cx: -0.038, cz: -0.211 },
-    { y: 0.24, rx: 0.046, rz: 0.024, cx: -0.038, cz: -0.205 },
+    { y: -0.02, rx: 0.048, rz: 0.024, cx: -0.034, cz: -0.2 },
+    { y: 0.07, rx: 0.056, rz: 0.03, cx: -0.034, cz: -0.204 },
+    { y: 0.17, rx: 0.054, rz: 0.029, cx: -0.034, cz: -0.203 },
+    { y: 0.24, rx: 0.042, rz: 0.022, cx: -0.034, cz: -0.197 },
   ], 18, 0.9));
   pack.add(ribbon(strapMat,
-    [V3(-0.11, 0.36, -0.17), V3(-0.04, 0.2, -0.232), V3(0.04, 0.06, -0.228), V3(0.11, -0.04, -0.168)],
+    [V3(-0.104, 0.36, -0.162), V3(-0.038, 0.2, -0.222), V3(0.038, 0.06, -0.218), V3(0.104, -0.04, -0.16)],
     [V3(-0.6, 0, -1), V3(-0.2, 0, -1), V3(0.2, 0, -1), V3(0.6, 0, -1)],
     0.026, 0.006, 20));
   const canLabel = roundedBox(orangeMat, 0.04, 0.05, 0.008, 0.003);
-  canLabel.position.set(0.106, 0.24, -0.198);
+  canLabel.position.set(0.098, 0.24, -0.19);
   pack.add(canLabel);
   const packTab = roundedBox(accentMat, 0.06, 0.018, 0.009, 0.004);
-  packTab.position.set(-0.02, -0.04, -0.2);
+  packTab.position.set(-0.02, -0.04, -0.192);
   pack.add(packTab);
   const handle = tube(strapMat, [
     V3(-0.042, 0.44, -0.158), V3(0, 0.478, -0.162), V3(0.042, 0.44, -0.158),
   ], 0.008, 14);
   handle.castShadow = true;
   pack.add(handle);
-  const bottomPouch = roundedBox(packDark, 0.164, 0.066, 0.08, 0.026);
+  const bottomPouch = roundedBox(packDark, 0.15, 0.062, 0.076, 0.024);
   bottomPouch.position.set(0, -0.1, -0.146);
   pack.add(bottomPouch);
 
@@ -931,12 +985,12 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   // over the crest, bow a few mm off the chest under gravity, run through
   // adjustment sliders into the hip belt; sternum strap sags between them.
   for (const side of [-1, 1] as const) {
-    const sx = side * 0.097;
+    const sx = side * 0.094;
     const pts = [
       V3(side * 0.09, 0.42, -0.176),
-      V3(side * 0.108, 0.462, -0.086),
-      V3(side * 0.112, 0.452, 0.014),
-      V3(side * 0.108, 0.39, chestZ(side * 0.108, 0.39, 0.01)),
+      V3(side * 0.104, 0.458, -0.084),
+      V3(side * 0.108, 0.448, 0.014),
+      V3(side * 0.104, 0.39, chestZ(side * 0.104, 0.39, 0.01)),
       V3(sx, 0.3, chestZ(sx, 0.3, 0.016)),
       V3(sx, 0.2, chestZ(sx, 0.2, 0.019)),   // gravity bow off the vest
       V3(side * 0.102, 0.1, chestZ(side * 0.102, 0.1, 0.013)),
@@ -948,16 +1002,16 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       V3(side * 0.35, 0.35, 1), V3(side * 0.4, 0.05, 1), V3(side * 0.4, 0, 1),
       V3(side * 0.42, 0, 1), V3(side * 0.55, 0, 0.9), V3(side * 0.85, 0, 0.55),
     ];
-    chest.add(ribbon(strapMat, pts, normals, 0.04, 0.011, 28));
+    chest.add(ribbon(strapMat, pts, normals, 0.036, 0.01, 28));
     // adjustment slider low on the strap + load lifter to the pack top
-    const slider = roundedBox(plateMat, 0.046, 0.046, 0.014, 0.006);
+    const slider = roundedBox(plateMat, 0.042, 0.042, 0.013, 0.006);
     slider.position.set(side * 0.104, 0.045, chestZ(side * 0.104, 0.045, 0.016));
     slider.rotation.set(0.05, side * 0.34, side * 0.04);
     chest.add(slider);
     chest.add(ribbon(strapMat,
-      [V3(side * 0.086, 0.43, -0.168), V3(side * 0.114, 0.472, -0.074), V3(side * 0.112, 0.454, 0.01)],
+      [V3(side * 0.084, 0.428, -0.162), V3(side * 0.11, 0.466, -0.072), V3(side * 0.108, 0.45, 0.01)],
       [V3(0, 0.5, -0.85), V3(side * 0.15, 1, -0.2), V3(side * 0.2, 1, 0.25)],
-      0.02, 0.005, 14));
+      0.018, 0.005, 14));
   }
   // sagging sternum strap + centre buckle
   const sternumPts: THREE.Vector3[] = [];
@@ -968,7 +1022,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     sternumPts.push(V3(x, y, chestZ(x, y, 0.02)));
     sternumNormals.push(V3(x * 2.4, 0.06, 1));
   }
-  chest.add(ribbon(strapMat, sternumPts, sternumNormals, 0.022, 0.006, 22));
+  chest.add(ribbon(strapMat, sternumPts, sternumNormals, 0.02, 0.006, 22));
   const sternumBuckle = roundedBox(plateMat, 0.036, 0.03, 0.015, 0.006);
   sternumBuckle.position.set(0.012, 0.256, chestZ(0.012, 0.256, 0.026));
   sternumBuckle.rotation.x = -0.08;
@@ -1019,8 +1073,8 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   chest.add(chestStrip);
   // one air hose: canister → over the right shoulder → chest, sagging
   const hose = tube(rubber, [
-    V3(0.106, 0.4, -0.166), V3(0.162, 0.448, -0.074), V3(0.168, 0.38, 0.022),
-    V3(0.16, 0.28, 0.068), V3(0.146, 0.17, chestZ(0.146, 0.17, 0.01)),
+    V3(0.098, 0.4, -0.164), V3(0.152, 0.444, -0.072), V3(0.158, 0.38, 0.022),
+    V3(0.15, 0.28, 0.066), V3(0.14, 0.17, chestZ(0.14, 0.17, 0.01)),
   ], 0.007, 36);
   hose.castShadow = true;
   chest.add(hose);
@@ -1045,7 +1099,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       }
     },
   );
-  skull.scale.set(0.084, 0.104, 0.096);
+  skull.scale.set(0.082, 0.102, 0.094);
   head.add(skull);
   // helmet shell elongated front-back, hugging the skull, slight ear flare
   const helmet = deform(
@@ -1059,41 +1113,41 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       if (p.y > 0.75) p.y *= 0.98;
     },
   );
-  helmet.position.set(0, 0.162, -0.006);
-  helmet.scale.set(0.112, 0.108, 0.12); // 22.4 wide x 21.6 tall: wide low shell, not egg
+  helmet.position.set(0, 0.16, -0.006);
+  helmet.scale.set(0.108, 0.104, 0.117); // 21.6 wide x 20.8 tall: low shell, not egg
   head.add(helmet);
   const browPlate = shell(helmetDark, 1, Math.PI / 2 - 0.88, 1.76, 0.46, 0.56);
-  browPlate.position.set(0, 0.164, -0.005);
-  browPlate.scale.set(0.115, 0.111, 0.123); // overlaps visor top edge
+  browPlate.position.set(0, 0.162, -0.005);
+  browPlate.scale.set(0.111, 0.107, 0.12); // overlaps visor top edge
   head.add(browPlate);
   // layered crown + cheek plates over the base shell
   const crown = shell(helmetDark, 1, Math.PI / 2 + 0.6, Math.PI * 2 - 1.2, 0, 0.94);
-  crown.position.set(0, 0.164, -0.007);
-  crown.scale.set(0.114, 0.11, 0.122);
+  crown.position.set(0, 0.162, -0.007);
+  crown.scale.set(0.11, 0.106, 0.119);
   head.add(crown);
   for (const side of [-1, 1] as const) {
     const cheekPlate = shell(helmetDark, 1, side > 0 ? 0.0 : Math.PI - 0.88, 0.88, 1.24, 1.22);
-    cheekPlate.position.set(0, 0.164, -0.005);
-    cheekPlate.scale.set(0.116, 0.111, 0.124); // meets visor temple edge
+    cheekPlate.position.set(0, 0.162, -0.005);
+    cheekPlate.scale.set(0.112, 0.107, 0.121); // meets visor temple edge
     head.add(cheekPlate);
-    const earPod = mesh(new THREE.SphereGeometry(1, 12, 9), helmetDark, side * 0.108, 0.13, -0.008);
-    earPod.scale.set(0.015, 0.037, 0.036);
+    const earPod = mesh(new THREE.SphereGeometry(1, 11, 8), helmetDark, side * 0.104, 0.128, -0.008);
+    earPod.scale.set(0.014, 0.035, 0.034);
     head.add(earPod);
     const tab = roundedBox(accentMat, 0.007, 0.018, 0.048, 0.003);
-    tab.position.set(side * 0.117, 0.086, -0.018);
+    tab.position.set(side * 0.113, 0.084, -0.018);
     tab.rotation.x = 0.14;
     head.add(tab);
     // short side rail with two slots
     const rail = roundedBox(maskMat, 0.012, 0.022, 0.11, 0.005);
-    rail.position.set(side * 0.114, 0.192, -0.01);
+    rail.position.set(side * 0.11, 0.188, -0.01);
     rail.rotation.x = 0.05;
     head.add(rail);
   }
   // Parametric visor bent in two axes: angle sweep wraps the temples back,
   // vertical profile bulges at eye level and tapers over the cheeks.
   const visorSurface = (scale: number, zOff: number): THREE.BufferGeometry => {
-    const nu = 18;
-    const nv = 9;
+    const nu = 16;
+    const nv = 8;
     const pos: number[] = [];
     const uv: number[] = [];
     const col: number[] = [];
@@ -1103,12 +1157,12 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       // Rebuild 23: tapered shield, not a rectangle — narrow chin
       // edge, widest at eye level, arched brow, lower corners swept up.
       const widthProfile = 0.72 + 0.28 * Math.sin(Math.min(1, v * 1.3) * Math.PI * 0.6);
-      const y = lerp(0.09, 0.208, v) + Math.sin(v * Math.PI) * 0.003;
-      const rx = (0.084 + Math.sin(v * Math.PI * 0.85) * 0.008) * widthProfile * scale;
-      const rz = (0.094 + Math.sin(v * Math.PI) * 0.01) * scale;
+      const y = lerp(0.092, 0.21, v) + Math.sin(v * Math.PI) * 0.003;
+      const rx = (0.082 + Math.sin(v * Math.PI * 0.85) * 0.008) * widthProfile * scale;
+      const rz = (0.092 + Math.sin(v * Math.PI) * 0.01) * scale;
       for (let i = 0; i <= nu; i++) {
         const u = i / nu;
-        const sweep = 0.98 + 0.1 * Math.sin(v * Math.PI * 0.8); // temples wrap into cheek plates
+        const sweep = 1.04 + 0.08 * Math.sin(v * Math.PI * 0.8); // temples wrap into cheek plates
         const a = lerp(-sweep, sweep, u);
         const bulge = (1 - (a / 1.1) ** 2) * 0.011 * Math.sin(v * Math.PI * 0.9 + 0.15);
         pos.push(
@@ -1148,19 +1202,19 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     }
     return pts;
   };
-  const browGasket = tube(rubber, gasketPts(0.212, 0.088, 0.102, 1.0, -0.026), 0.0085, 24);
+  const browGasket = tube(rubber, gasketPts(0.214, 0.086, 0.1, 1.06, -0.026), 0.0085, 24);
   browGasket.castShadow = false;
   head.add(browGasket);
-  const cheekGasket = tube(rubber, gasketPts(0.088, 0.084, 0.1, 0.96, 0.022), 0.008, 22);
+  const cheekGasket = tube(rubber, gasketPts(0.09, 0.082, 0.098, 1.02, 0.022), 0.008, 22);
   cheekGasket.castShadow = false;
   head.add(cheekGasket);
   for (const side of [-1, 1] as const) {
     const post = tube(rubber, [
-      V3(side * 0.08, 0.2, 0.054), V3(side * 0.083, 0.15, 0.048), V3(side * 0.075, 0.098, 0.052),
+      V3(side * 0.082, 0.202, 0.052), V3(side * 0.085, 0.152, 0.046), V3(side * 0.077, 0.1, 0.05),
     ], 0.006, 12);
     post.castShadow = false;
     head.add(post);
-    const hinge = cyl(maskMat, side * 0.106, 0.18, 0.05, 0.016, 0.014, 12);
+    const hinge = cyl(maskMat, side * 0.102, 0.178, 0.048, 0.016, 0.014, 12);
     hinge.rotation.z = Math.PI / 2;
     head.add(hinge);
   }
@@ -1168,24 +1222,24 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   head.add(shellPatch(helmetMat, 14, 4,
     (u, v) => {
       const a = lerp(-0.78, 0.78, u);
-      const r = lerp(0.112, 0.126, v);
+      const r = lerp(0.108, 0.122, v);
       return V3(Math.sin(a) * r, 0.23 - v * 0.016 - (1 - Math.cos(a)) * 0.026,
         Math.cos(a) * r * 1.06 - 0.004);
     },
     (u, v) => {
       const a = lerp(-0.78, 0.78, u);
-      const r = lerp(0.112, 0.124, v);
+      const r = lerp(0.108, 0.12, v);
       return V3(Math.sin(a) * r, 0.224 - v * 0.016 - (1 - Math.cos(a)) * 0.026,
         Math.cos(a) * r * 1.06 - 0.004);
     }));
   // rear counterweight + nape skirt + neck gaiter: no bare sphere back
   const counter = roundedBox(maskMat, 0.076, 0.062, 0.03, 0.014);
-  counter.position.set(0, 0.132, -0.118);
+  counter.position.set(0, 0.13, -0.114);
   counter.rotation.x = -0.16;
   head.add(counter);
   const skirt = shell(helmetMat, 1, Math.PI * 1.5 - 0.72, 1.44, 1.88, 0.6);
-  skirt.position.set(0, 0.156, -0.007);
-  skirt.scale.set(0.115, 0.109, 0.124);
+  skirt.position.set(0, 0.154, -0.007);
+  skirt.scale.set(0.111, 0.105, 0.12);
   head.add(skirt);
   head.add(loft(undersuit, [
     { y: -0.04, rx: 0.06, rz: 0.062 },
@@ -1194,25 +1248,25 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   ], 18));
   // compact respirator under the visor with cheek filter pods
   const mask = shell(maskMat, 1, Math.PI / 2 - 0.76, 1.52, 1.7, 0.92);
-  mask.position.set(0, 0.162, -0.001);
-  mask.scale.set(0.113, 0.11, 0.119); // chin bar closes under the shield
+  mask.position.set(0, 0.16, -0.001);
+  mask.scale.set(0.109, 0.106, 0.116); // chin bar closes under the shield
   head.add(mask);
-  const valve = cyl(rubber, 0, 0.064, 0.09, 0.015, 0.016, 12);
+  const valve = cyl(rubber, 0, 0.062, 0.087, 0.015, 0.016, 12);
   valve.rotation.x = Math.PI / 2 - 0.25;
   head.add(valve);
   for (let i = -1; i <= 1; i++) {
     const vent = roundedBox(rubber, 0.007, 0.026, 0.007, 0.003);
-    vent.position.set(i * 0.021, 0.05, 0.098 - Math.abs(i) * 0.005);
+    vent.position.set(i * 0.021, 0.048, 0.095 - Math.abs(i) * 0.005);
     vent.rotation.x = 0.35;
     vent.castShadow = false;
     head.add(vent);
   }
   for (const side of [-1, 1] as const) {
-    const filter = cyl(maskMat, side * 0.088, 0.064, 0.048, 0.02, 0.023, 12);
+    const filter = cyl(maskMat, side * 0.085, 0.062, 0.046, 0.02, 0.023, 12);
     filter.rotation.set(0.35, 0, side * 1.15);
     head.add(filter);
     const chinStrap = tube(rubber, [
-      V3(side * 0.11, 0.11, -0.004), V3(side * 0.092, 0.06, 0.034), V3(side * 0.046, 0.036, 0.068),
+      V3(side * 0.106, 0.108, -0.004), V3(side * 0.089, 0.058, 0.033), V3(side * 0.044, 0.034, 0.066),
     ], 0.005, 12);
     chinStrap.castShadow = false;
     head.add(chinStrap);
@@ -1222,7 +1276,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   const rimPts: THREE.Vector3[] = [];
   for (let i = 0; i <= 20; i++) {
     const a = lerp(0.85, Math.PI * 2 - 0.85, i / 20); // from right temple, around back
-    rimPts.push(V3(Math.sin(a) * 0.105, 0.104 - Math.cos(a) * 0.012, Math.cos(a) * 0.115 - 0.006));
+    rimPts.push(V3(Math.sin(a) * 0.101, 0.102 - Math.cos(a) * 0.012, Math.cos(a) * 0.111 - 0.006));
   }
   const rimBand = tube(helmetDark, rimPts, 0.008, 40);
   head.add(rimBand);
@@ -1230,7 +1284,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   const crownStripePts: THREE.Vector3[] = [];
   for (let i = 0; i <= 14; i++) {
     const a = lerp(-1.15, 1.95, i / 14);
-    crownStripePts.push(V3(0, 0.166 + Math.cos(a) * 0.113, -0.007 - Math.sin(a) * 0.123));
+    crownStripePts.push(V3(0, 0.162 + Math.cos(a) * 0.109, -0.007 - Math.sin(a) * 0.119));
   }
   const crownStripe = tube(accentMat, crownStripePts, 0.0052, 20);
   crownStripe.scale.x = 1.6; // flattened band, not a cord
@@ -1239,39 +1293,39 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   // crown seams + vents + compact antenna + NVG mount
   for (const vx of [-0.04, 0, 0.04]) {
     const vent = roundedBox(helmetDark, 0.014, 0.007, 0.062, 0.003);
-    vent.position.set(vx, 0.268 - Math.abs(vx) * 0.34, -0.018);
+    vent.position.set(vx, 0.26 - Math.abs(vx) * 0.34, -0.018);
     vent.rotation.x = 0.12;
     vent.castShadow = false;
     head.add(vent);
   }
-  const antenna = cyl(maskMat, -0.09, 0.278, -0.07, 0.0032, 0.11, 8);
+  const antenna = cyl(maskMat, -0.086, 0.27, -0.068, 0.0032, 0.11, 8);
   antenna.rotation.z = 0.15;
   antenna.rotation.x = -0.2;
   head.add(antenna);
-  const antennaTip = sphere(accentGlow, -0.098, 0.332, -0.082, 0.0055, 10, 8);
+  const antennaTip = sphere(accentGlow, -0.094, 0.324, -0.08, 0.0055, 10, 8);
   antennaTip.castShadow = false;
   head.add(antennaTip);
   const nvgBase = roundedBox(maskMat, 0.042, 0.034, 0.016, 0.006);
-  nvgBase.position.set(0, 0.238, 0.112);
+  nvgBase.position.set(0, 0.232, 0.108);
   nvgBase.rotation.x = -0.22;
   head.add(nvgBase);
   const nvgMarker = roundedBox(orangeMat, 0.016, 0.006, 0.018, 0.003);
-  nvgMarker.position.set(0, 0.254, 0.108);
+  nvgMarker.position.set(0, 0.248, 0.104);
   nvgMarker.rotation.x = -0.22;
   nvgMarker.castShadow = false;
   head.add(nvgMarker);
   // helmet lamp, small, on the right side
-  const lampHousing = cyl(maskMat, 0.104, 0.204, 0.058, 0.016, 0.03, 12);
+  const lampHousing = cyl(maskMat, 0.1, 0.2, 0.056, 0.016, 0.03, 12);
   lampHousing.rotation.x = Math.PI / 2;
   head.add(lampHousing);
-  const lens = sphere(lensMat, 0.104, 0.204, 0.075, 0.011, 12, 8);
+  const lens = sphere(lensMat, 0.1, 0.2, 0.073, 0.011, 12, 8);
   lens.scale.set(1, 1, 0.45);
   lens.castShadow = false;
   head.add(lens);
 
   // flashlight: spotlight + faint volumetric cone from the helmet lamp, +Z
   const beam = new THREE.SpotLight(0xffeecb, 0, 30, 0.42, 0.6, 1.35);
-  beam.position.set(0.104, 0.204, 0.08);
+  beam.position.set(0.1, 0.2, 0.078);
   beam.target.position.set(0.02, -0.3, 7);
   head.add(beam, beam.target);
   const beamCone = new THREE.Mesh(
@@ -1281,7 +1335,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       depthWrite: false, side: THREE.DoubleSide, fog: false,
     }),
   );
-  beamCone.position.set(0.104, 0.194, 1.78);
+  beamCone.position.set(0.1, 0.19, 1.78);
   beamCone.rotation.x = Math.PI / 2 + 0.04;
   beamCone.castShadow = false;
   beamCone.receiveShadow = false;
@@ -1311,36 +1365,45 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   // undersuit bellows show in the joint. Volume from cloth, not muscle.
   const buildArm = (side: -1 | 1): ArmRig => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.186, 0.358, 0); // deltoid centre, ~51 cm bideltoid in suit
+    shoulder.position.set(side * 0.18, 0.352, 0); // deltoid centre on the trapezius slope
     chest.add(shoulder);
+    // Anatomical sleeve (rebuild 29): deltoid fuller out, inner arm
+    // flat against the torso, biceps forward, triceps/olecranon back,
+    // centreline bowing out then in — a clothed arm, not a tube.
     shoulder.add(loft(jacket, [
-      { y: 0.055, rx: 0.052, rz: 0.056, cx: -side * 0.016, cz: 0.0 },   // root into trapezius
-      { y: -0.01, rx: 0.07, rz: 0.072, cx: side * 0.006, cz: 0.004 },   // deltoid peak
-      { y: -0.085, rx: 0.062, rz: 0.066, cx: side * 0.011, cz: 0.009 }, // arm bows out, biceps fwd
-      { y: -0.155, rx: 0.052, rz: 0.055, cx: side * 0.007, cz: 0.002 },
-      { y: -0.22, rx: 0.043, rz: 0.046, cx: -side * 0.001, cz: -0.005 }, // elbow dip, centreline in
-      { y: -0.285, rx: 0.04, rz: 0.043, cx: -side * 0.004, cz: -0.007 }, // sleeve past elbow
-    ], 16, 0.94));
-    // gunmetal shoulder armour over the deltoid slope, cloth margin below
-    limbPanel(shoulder, jacketDark, side * 0.32, side * 1.68, 0.032, -0.088,
-      0.057, 0.066, side * 0.034, 0.004, 0.008);
+      { y: 0.055, rx: 0.044, rz: 0.058, cx: -side * 0.018, front: 0.96, back: 1.02, inner: 0.82, outer: 1.02 },
+      { y: -0.01, rx: 0.066, rz: 0.07, cx: side * 0.004, cz: 0.002, front: 1.02, back: 0.96, inner: 0.84, outer: 1.06 },
+      { y: -0.075, rx: 0.06, rz: 0.066, cx: side * 0.009, cz: 0.01, front: 1.08, back: 0.92, inner: 0.88, outer: 1.03 },
+      { y: -0.145, rx: 0.052, rz: 0.056, cx: side * 0.006, cz: 0.004, front: 1.05, back: 0.94, inner: 0.9, outer: 1.02 },
+      { y: -0.21, rx: 0.043, rz: 0.046, cx: -side * 0.001, cz: -0.004, front: 0.94, back: 1.06, inner: 0.92, outer: 1.0 },
+      { y: -0.285, rx: 0.039, rz: 0.042, cx: -side * 0.004, cz: -0.006, front: 0.94, back: 1.04, inner: 0.94, outer: 1.0 },
+    ], 16, 0.94, side));
+    // cloth pauldron following the shoulder slope down-out, margin below
+    limbPanel(shoulder, jacketDark, side * 0.32, side * 1.68, 0.03, -0.08,
+      0.052, 0.064, side * 0.042, 0.004, 0.008);
     // dark cloth sleeve band below the pauldron: garment layer break
-    limbPanel(shoulder, plateMat, side * 0.25, side * 1.8, -0.118, -0.152,
-      0.059, 0.055, side * 0.012, 0.003, 0.005);
+    limbPanel(shoulder, jacketDark, side * 0.25, side * 1.8, -0.122, -0.158,
+      0.056, 0.052, side * 0.02, 0.003, 0.005);
+    // diagonal sleeve seam + biceps crease: sewn cloth over muscle
+    const diagSeam = tube(jacketDark, [
+      V3(side * 0.058, -0.09, 0.026), V3(side * 0.02, -0.135, 0.052), V3(-side * 0.03, -0.175, 0.04),
+    ], 0.003, 12);
+    diagSeam.castShadow = false;
+    shoulder.add(diagSeam);
     if (side > 0) {
       const armPatch = roundedBox(accentMat, 0.01, 0.036, 0.028, 0.004);
-      armPatch.position.set(0.058, -0.19, 0.006);
+      armPatch.position.set(0.054, -0.19, 0.006);
       armPatch.rotation.z = -0.07;
       shoulder.add(armPatch);
     }
     const sleeveSeam = tube(jacketDark, [
-      V3(side * 0.054, -0.05, -0.016), V3(side * 0.049, -0.16, -0.014), V3(side * 0.042, -0.26, -0.011),
+      V3(side * 0.05, -0.05, -0.016), V3(side * 0.045, -0.16, -0.014), V3(side * 0.038, -0.26, -0.011),
     ], 0.0028, 12);
     sleeveSeam.castShadow = false;
     shoulder.add(sleeveSeam);
-    for (const by of [-0.235, -0.265]) {
+    for (const by of [-0.192, -0.258]) {
       const crease = tube(jacketDark, [
-        V3(-0.036, by + 0.015, 0.029), V3(0, by, 0.044), V3(0.036, by + 0.012, 0.027),
+        V3(-0.034, by + 0.015, 0.028), V3(0, by, 0.043), V3(0.034, by + 0.012, 0.026),
       ], 0.0048, 12);
       crease.castShadow = false;
       shoulder.add(crease);
@@ -1348,30 +1411,47 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     const elbow = new THREE.Group();
     elbow.position.y = -0.28;
     shoulder.add(elbow);
+    // Forearm cross-section is triangular in life: brachioradialis
+    // peak out/front below a narrow joint, inner face flat, strong
+    // taper to a rectangular wrist (rebuild 29).
     elbow.add(loft(jacket, [
-      { y: 0.07, rx: 0.038, rz: 0.041, cx: -side * 0.002, cz: -0.006 },
-      { y: 0.005, rx: 0.044, rz: 0.047, cz: -0.003 },  // joint narrow
-      { y: -0.05, rx: 0.055, rz: 0.057, cx: side * 0.004, cz: 0.005 }, // brachioradialis peak
-      { y: -0.115, rx: 0.048, rz: 0.05, cx: side * 0.001, cz: 0.004 },
-      { y: -0.185, rx: 0.038, rz: 0.04, cx: -side * 0.003, cz: 0.007 },
-      { y: -0.26, rx: 0.028, rz: 0.031, cx: -side * 0.005, cz: 0.01 },  // wrist fwd + in
-    ], 16, 0.94)); // jacket cloth forearm, dark cuff below: layered garment
-    const elbowFiller = mesh(new THREE.SphereGeometry(1, 12, 9), jacketDark, 0, -0.008, -0.004);
-    elbowFiller.scale.set(0.037, 0.042, 0.039);
+      { y: 0.07, rx: 0.036, rz: 0.04, cx: -side * 0.002, cz: -0.006, front: 0.94, back: 1.05, inner: 0.9, outer: 1.02 },
+      { y: 0.005, rx: 0.041, rz: 0.045, cz: -0.003, front: 0.95, back: 1.04, inner: 0.92, outer: 1.0 },
+      { y: -0.05, rx: 0.054, rz: 0.058, cx: side * 0.003, cz: 0.004, front: 1.04, back: 0.96, inner: 0.88, outer: 1.05 },
+      { y: -0.115, rx: 0.046, rz: 0.05, cx: side * 0.001, cz: 0.004, front: 1.02, back: 0.97, inner: 0.9, outer: 1.03 },
+      { y: -0.185, rx: 0.036, rz: 0.039, cx: -side * 0.003, cz: 0.007, front: 0.96, back: 1.02, inner: 0.92, outer: 1.0 },
+      { y: -0.26, rx: 0.026, rz: 0.029, cx: -side * 0.005, cz: 0.01, front: 0.95, back: 1.02, inner: 0.92, outer: 1.0 },
+    ], 16, 0.94, side)); // jacket cloth forearm, dark cuff below: layered garment
+    const elbowFiller = mesh(new THREE.SphereGeometry(1, 11, 8), jacketDark, 0, -0.008, -0.004);
+    elbowFiller.scale.set(0.034, 0.04, 0.037);
     elbow.add(elbowFiller);
     // undersuit bellows inside the elbow crease
     elbow.add(loft(undersuit, [
-      { y: 0.03, rx: 0.037, rz: 0.04, cz: -0.002 },
-      { y: 0.005, rx: 0.033, rz: 0.036, cz: 0.0 },
-      { y: -0.02, rx: 0.037, rz: 0.04, cz: 0.002 },
-      { y: -0.045, rx: 0.033, rz: 0.036, cz: 0.004 },
+      { y: 0.03, rx: 0.034, rz: 0.037, cz: -0.002 },
+      { y: 0.005, rx: 0.031, rz: 0.034, cz: 0.0 },
+      { y: -0.02, rx: 0.034, rz: 0.037, cz: 0.002 },
+      { y: -0.045, rx: 0.031, rz: 0.034, cz: 0.004 },
     ], 18));
     // slim gunmetal outer-forearm guard; the forearm stays cloth first
-    limbPanel(elbow, vestDark, side * 0.68, side * 1.55, -0.02, -0.145,
-      0.053, 0.052, side * 0.016, 0.002, 0.007);
+    limbPanel(elbow, vestDark, side * 0.72, side * 1.5, -0.025, -0.14,
+      0.052, 0.05, side * 0.016, 0.002, 0.007);
     // leather elbow pad wrapping the back of the joint, following the taper
     limbPanel(elbow, gloveMat, Math.PI - 0.54, Math.PI + 0.54, 0.015, -0.088,
-      0.046, 0.054, 0, -0.004, 0.007);
+      0.044, 0.052, 0, -0.004, 0.007);
+    // two slanted leather straps over the sleeve: kit layering that
+    // breaks the forearm silhouette at two heights, never bare tube
+    for (const [sy, srx, srz, scz, tilt] of [
+      [-0.105, 0.052, 0.054, 0.004, 0.16], [-0.2, 0.04, 0.042, 0.008, -0.12],
+    ] as const) {
+      const strap = loft(gloveDark, [
+        { y: -0.012, rx: srx, rz: srz, cz: scz, inner: 0.92, outer: 1.02 },
+        { y: 0.012, rx: srx, rz: srz, cz: scz, inner: 0.92, outer: 1.02 },
+      ], 14, 0.96, side);
+      strap.position.y = sy;
+      strap.rotation.z = side * tilt;
+      strap.rotation.x = -0.06;
+      elbow.add(strap);
+    }
     const elbowGroove = tube(rubber, [
       V3(-0.038, -0.014, -0.035), V3(0, -0.021, -0.049), V3(0.038, -0.014, -0.035),
     ], 0.003, 12);
@@ -1379,11 +1459,11 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     elbow.add(elbowGroove);
     if (side < 0) {
       const wristUnit = roundedBox(maskMat, 0.012, 0.07, 0.046, 0.005);
-      wristUnit.position.set(-0.044, -0.155, 0.002);
+      wristUnit.position.set(-0.04, -0.155, 0.002);
       wristUnit.rotation.z = 0.05;
       elbow.add(wristUnit);
       const wristScreen = roundedBox(screenMat, 0.006, 0.05, 0.034, 0.003);
-      wristScreen.position.set(-0.051, -0.155, 0.002);
+      wristScreen.position.set(-0.047, -0.155, 0.002);
       wristScreen.rotation.z = 0.05;
       wristScreen.castShadow = false;
       elbow.add(wristScreen);
@@ -1401,34 +1481,39 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     }
     // short glove cuff over the sleeve end, hugging — no gauntlet flare
     elbow.add(loft(gloveMat, [
-      { y: -0.2, rx: 0.04, rz: 0.044, cz: 0.006 },
-      { y: -0.238, rx: 0.038, rz: 0.042, cz: 0.009 },
-      { y: -0.278, rx: 0.035, rz: 0.039, cz: 0.011 },
-    ], 14));
+      { y: -0.2, rx: 0.038, rz: 0.042, cz: 0.006, front: 0.96, back: 1.04, inner: 0.94, outer: 1.0 },
+      { y: -0.238, rx: 0.036, rz: 0.04, cz: 0.009, front: 0.96, back: 1.03, inner: 0.94, outer: 1.0 },
+      { y: -0.278, rx: 0.033, rz: 0.037, cz: 0.011, front: 0.97, back: 1.02, inner: 0.95, outer: 1.0 },
+    ], 14, 0.96, side));
     const wrist = new THREE.Group();
     wrist.position.y = -0.26;
     elbow.add(wrist);
     // slim adult palm, flattened loft tapering and cupping to the knuckles
     wrist.add(loft(gloveDark, [
-      { y: 0.025, rx: 0.032, rz: 0.025 },
-      { y: -0.02, rx: 0.04, rz: 0.028, cz: 0.001 },
-      { y: -0.056, rx: 0.039, rz: 0.026, cz: 0.003 },
-      { y: -0.076, rx: 0.035, rz: 0.022, cz: 0.005 },
-    ], 14, 0.92));
+      { y: 0.025, rx: 0.03, rz: 0.023, front: 1.1, back: 0.9, inner: 1.04, outer: 0.96 },
+      { y: -0.025, rx: 0.038, rz: 0.026, cz: 0.001, front: 1.12, back: 0.88, inner: 1.05, outer: 0.96 },
+      { y: -0.068, rx: 0.037, rz: 0.024, cz: 0.003, front: 1.08, back: 0.9, inner: 1.02, outer: 0.97 },
+      { y: -0.09, rx: 0.033, rz: 0.02, cz: 0.005, front: 1.04, back: 0.92 },
+    ], 14, 0.92, side));
+    // thenar (thumb) mound: the palm is not a flat paddle
+    const thenar = sphere(gloveDark, -side * 0.019, -0.034, 0.011, 0.02, 10, 7);
+    thenar.scale.set(0.95, 1.4, 0.72);
+    thenar.rotation.z = side * 0.32;
+    wrist.add(thenar);
     // thin knuckle guard shell on the back of the hand
-    limbPanel(wrist, plateMat, Math.PI - 0.72, Math.PI + 0.72, -0.018, -0.08,
-      0.033, 0.03, 0, 0.002, 0.005);
+    limbPanel(wrist, plateMat, Math.PI - 0.72, Math.PI + 0.72, -0.02, -0.092,
+      0.031, 0.028, 0, 0.002, 0.005);
     const fingers: ArmRig['fingers'] = [];
     // three-segment fingers on real knuckle pivots, staggered human lengths
     const fingerSpec = [
-      { len: [0.027, 0.019, 0.015], r: 0.0124, rest: 0.52 },
-      { len: [0.03, 0.021, 0.016], r: 0.0128, rest: 0.58 },
-      { len: [0.028, 0.02, 0.015], r: 0.0124, rest: 0.66 },
-      { len: [0.022, 0.015, 0.013], r: 0.0114, rest: 0.82 },
+      { len: [0.032, 0.023, 0.018], r: 0.0108, rest: 0.42 },
+      { len: [0.034, 0.025, 0.019], r: 0.0112, rest: 0.48 },
+      { len: [0.033, 0.024, 0.018], r: 0.0108, rest: 0.56 },
+      { len: [0.026, 0.018, 0.016], r: 0.0098, rest: 0.72 },
     ];
-    const knuckleY = [-0.073, -0.078, -0.076, -0.069];
+    const knuckleY = [-0.086, -0.091, -0.089, -0.081];
     fingerSpec.forEach((spec, i) => {
-      const fx = -0.0315 + i * 0.021;
+      const fx = -0.03 + i * 0.02;
       let parent: THREE.Object3D = wrist;
       let py = knuckleY[i];
       spec.len.forEach((segLen, j) => {
@@ -1437,9 +1522,19 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
         joint.rotation.z = j === 0 ? (i - 1.5) * 0.05 : 0;
         joint.rotation.y = j === 0 ? -(i - 1.5) * 0.03 : 0;
         parent.add(joint);
-        const r = spec.r * (1 - j * 0.16);
-        const seg = ensureColor(capsule(gloveMat, 0, -segLen / 2, 0, r, Math.max(0.009, segLen - r * 0.1)));
-        seg.scale.set(0.94, 1, 1.08);
+        const r = spec.r * (1 - j * 0.14);
+        // tapered segment with a knuckle bulge at its head, fingertip
+        // narrowing — a jointed finger, not a sausage (rebuild 29)
+        const seg = deform(
+          ensureColor(capsule(gloveMat, 0, -segLen / 2, 0, r, Math.max(0.009, segLen - r * 0.1))),
+          (p) => {
+            const t = clamp((segLen / 2 - p.y) / (segLen + r), 0, 1);
+            const k = 1.05 - 0.33 * t + Math.exp(-((t - 0.12) ** 2) / 0.01) * 0.07;
+            p.x *= k;
+            p.z *= k;
+          },
+        );
+        seg.scale.set(0.9, 1, 1.05);
         joint.add(seg);
         const baseX = spec.rest * (j === 0 ? 0.55 : j === 1 ? 0.8 : 0.65);
         fingers.push({ node: joint, baseX, k: j === 0 ? 0.5 : j === 1 ? 0.72 : 0.55, lag: i * 0.09 + j * 0.14 });
@@ -1449,16 +1544,22 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     });
     // opposed thumb, two segments angled across the palm side
     const thumbBase = new THREE.Group();
-    thumbBase.position.set(-side * 0.037, -0.03, 0.01);
+    thumbBase.position.set(-side * 0.035, -0.032, 0.01);
     thumbBase.rotation.set(0.22, -side * 0.42, side * 0.54);
     wrist.add(thumbBase);
-    const thumbSeg = ensureColor(capsule(gloveMat, 0, -0.017, 0, 0.0128, 0.022));
-    thumbSeg.scale.set(0.96, 1, 1.06);
+    const thumbSeg = deform(
+      ensureColor(capsule(gloveMat, 0, -0.02, 0, 0.0118, 0.026)),
+      (p) => { const k = 1.04 - 0.22 * clamp((0.02 - p.y) / 0.05, 0, 1); p.x *= k; p.z *= k; },
+    );
+    thumbSeg.scale.set(0.94, 1, 1.05);
     thumbBase.add(thumbSeg);
     const thumbJoint = new THREE.Group();
-    thumbJoint.position.y = -0.035;
+    thumbJoint.position.y = -0.042;
     thumbBase.add(thumbJoint);
-    thumbJoint.add(ensureColor(capsule(gloveMat, 0, -0.0135, 0, 0.0114, 0.018)));
+    thumbJoint.add(deform(
+      ensureColor(capsule(gloveMat, 0, -0.016, 0, 0.0104, 0.022)),
+      (p) => { const k = 1.02 - 0.3 * clamp((0.016 - p.y) / 0.042, 0, 1); p.x *= k; p.z *= k; },
+    ));
     fingers.push(
       { node: thumbBase, baseX: 0.18, k: 0.22, lag: 0.05 },
       { node: thumbJoint, baseX: 0.22, k: 0.5, lag: 0.18 },
@@ -1478,44 +1579,44 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
   // the leg reads as a garment over an adult leg, never an olive tube.
   const buildLeg = (side: -1 | 1): LegRig => {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.078, 0, 0); // feet under hip bones
+    hip.position.set(side * 0.072, 0, 0); // feet under hip bones, thighs inside pelvis line
     pelvis.add(hip);
     hip.add(loft(trousers, [
-      { y: 0.04, rx: 0.078, rz: 0.086, cx: side * 0.002, cz: -0.002 }, // root in pelvis
-      { y: -0.04, rx: 0.086, rz: 0.094, cx: side * 0.002, cz: 0.003 }, // thigh Ø~17.5 cm
-      { y: -0.13, rx: 0.082, rz: 0.091, cz: 0.009 },                    // quad peak fwd
-      { y: -0.22, rx: 0.071, rz: 0.079, cx: -side * 0.003, cz: 0.005 },
-      { y: -0.31, rx: 0.06, rz: 0.066, cx: -side * 0.006, cz: 0.002 },
-      { y: -0.39, rx: 0.05, rz: 0.055, cx: -side * 0.008, cz: -0.001 }, // above-knee taper, knee in
-      { y: -0.52, rx: 0.045, rz: 0.049, cx: -side * 0.009, cz: -0.004 }, // past knee
-    ], 16, 0.95));
+      { y: 0.04, rx: 0.07, rz: 0.084, cx: side * 0.001, cz: -0.002, front: 0.98, back: 1.04, inner: 0.86, outer: 1.04 },
+      { y: -0.04, rx: 0.078, rz: 0.09, cz: 0.002, front: 1.02, back: 1.02, inner: 0.88, outer: 1.05 },
+      { y: -0.13, rx: 0.076, rz: 0.088, cz: 0.008, front: 1.08, back: 0.94, inner: 0.9, outer: 1.03 }, // quad fwd
+      { y: -0.22, rx: 0.066, rz: 0.075, cx: -side * 0.003, cz: 0.004, front: 1.05, back: 0.96, inner: 0.92, outer: 1.01 },
+      { y: -0.31, rx: 0.056, rz: 0.063, cx: -side * 0.005, cz: 0.001, front: 1.02, back: 0.98, inner: 0.94, outer: 1.0 },
+      { y: -0.39, rx: 0.047, rz: 0.053, cx: -side * 0.007, cz: -0.001, front: 0.96, back: 1.04, inner: 0.95, outer: 1.0 },
+      { y: -0.52, rx: 0.042, rz: 0.047, cx: -side * 0.008, cz: -0.003, front: 0.96, back: 1.03 },
+    ], 16, 0.95, side));
     // soft outer-front cloth panel on both thighs, trouser at every margin
     limbPanel(hip, trousersDark, side * 0.2, side * 0.66, -0.06, -0.2,
-      0.088, 0.076, side * 0.018, 0.006);
+      0.082, 0.07, side * 0.018, 0.006);
     if (side > 0) {
       // small player-colour tab on the right thigh panel
       const thighTab = roundedBox(accentMat, 0.012, 0.045, 0.03, 0.004);
-      thighTab.position.set(0.074, -0.13, 0.038);
+      thighTab.position.set(0.068, -0.13, 0.036);
       thighTab.rotation.set(0, 0.5, -0.06);
       hip.add(thighTab);
     } else {
       // the one cargo pocket in the kit, low-profile on the outer thigh
-      const cargo = roundedBox(trousersDark, 0.026, 0.105, 0.086, 0.012);
-      cargo.position.set(-0.064, -0.2, 0.002);
+      const cargo = roundedBox(trousersDark, 0.024, 0.1, 0.082, 0.012);
+      cargo.position.set(-0.058, -0.2, 0.002);
       hip.add(cargo);
-      const cargoFlap = roundedBox(packDark, 0.029, 0.032, 0.09, 0.011);
-      cargoFlap.position.set(-0.066, -0.136, 0.002);
+      const cargoFlap = roundedBox(packDark, 0.027, 0.03, 0.086, 0.011);
+      cargoFlap.position.set(-0.06, -0.136, 0.002);
       hip.add(cargoFlap);
     }
     // diagonal cloth wrinkles across the front/inner thigh
     for (const pts of [
-      [V3(-side * 0.05, -0.185, 0.072), V3(-side * 0.008, -0.205, 0.084), V3(side * 0.042, -0.23, 0.067)],
+      [V3(-side * 0.046, -0.185, 0.068), V3(-side * 0.008, -0.205, 0.08), V3(side * 0.04, -0.23, 0.064)],
     ]) {
       const wrinkle = tube(trousersDark, pts, 0.0026, 12);
       wrinkle.castShadow = false;
       hip.add(wrinkle);
     }
-    for (const [fy, fr] of [[-0.19, 0.087], [-0.29, 0.072]] as const) {
+    for (const [fy, fr] of [[-0.19, 0.081], [-0.29, 0.067]] as const) {
       const fold = tube(trousersDark, [
         V3(-side * fr * 0.55, fy + 0.024, fr * 0.82),
         V3(-side * fr * 0.92, fy, fr * 0.35),
@@ -1525,12 +1626,12 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       hip.add(fold);
     }
     const crease = tube(trousersDark, [
-      V3(0, -0.05, 0.093), V3(0, -0.19, 0.084), V3(0, -0.33, 0.06),
+      V3(0, -0.05, 0.09), V3(0, -0.19, 0.081), V3(0, -0.33, 0.058),
     ], 0.0022, 12);
     crease.castShadow = false;
     hip.add(crease);
     const legSeam = tube(trousersDark, [
-      V3(side * 0.081, -0.02, -0.018), V3(side * 0.071, -0.2, -0.016), V3(side * 0.047, -0.4, -0.012),
+      V3(side * 0.075, -0.02, -0.018), V3(side * 0.065, -0.2, -0.016), V3(side * 0.044, -0.4, -0.012),
     ], 0.0028, 12);
     legSeam.castShadow = false;
     hip.add(legSeam);
@@ -1540,7 +1641,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     for (let i = 0; i < 2; i++) {
       const fy = 0.008 - i * 0.023;
       const fold = ensureColor(tube(trousersDark, [
-        V3(-0.066, fy + 0.012, 0.056), V3(0, fy, 0.093 - i * 0.005), V3(0.066, fy + 0.01, 0.054),
+        V3(-0.062, fy + 0.012, 0.054), V3(0, fy, 0.089 - i * 0.005), V3(0.062, fy + 0.01, 0.052),
       ], 0.0038 - i * 0.0006, 12));
       fold.castShadow = false;
       hipFold.add(fold);
@@ -1549,29 +1650,29 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     knee.position.y = -0.45;
     hip.add(knee);
     knee.add(loft(trousers, [
-      { y: 0.14, rx: 0.042, rz: 0.046, cx: -side * 0.004, cz: -0.003 },
-      { y: 0.02, rx: 0.049, rz: 0.054, cx: -side * 0.005, cz: -0.004 }, // knee narrow
-      { y: -0.055, rx: 0.067, rz: 0.08, cx: -side * 0.005, cz: -0.019 }, // calf peak behind shin
-      { y: -0.13, rx: 0.061, rz: 0.073, cx: -side * 0.005, cz: -0.018 },
-      { y: -0.21, rx: 0.047, rz: 0.054, cx: -side * 0.006, cz: -0.01 },
-      { y: -0.29, rx: 0.034, rz: 0.039, cx: -side * 0.006, cz: -0.006 }, // Achilles taper
-      { y: -0.35, rx: 0.029, rz: 0.033, cx: -side * 0.006, cz: -0.003 },
-      { y: -0.41, rx: 0.028, rz: 0.031, cx: -side * 0.006 },
-    ], 16, 0.95));
-    const kneeFiller = mesh(new THREE.SphereGeometry(1, 12, 9), trousersDark, 0, -0.012, -0.01);
-    kneeFiller.scale.set(0.046, 0.047, 0.042);
+      { y: 0.14, rx: 0.04, rz: 0.044, cx: -side * 0.004, cz: -0.003, front: 0.98, back: 1.02 },
+      { y: 0.02, rx: 0.046, rz: 0.051, cx: -side * 0.005, cz: -0.004, front: 1.02, back: 0.96 }, // knee narrow
+      { y: -0.055, rx: 0.062, rz: 0.074, cx: -side * 0.005, cz: -0.018, front: 0.8, back: 1.14, inner: 0.94, outer: 1.04 },
+      { y: -0.13, rx: 0.057, rz: 0.068, cx: -side * 0.005, cz: -0.017, front: 0.82, back: 1.12, inner: 0.95, outer: 1.03 },
+      { y: -0.21, rx: 0.044, rz: 0.051, cx: -side * 0.006, cz: -0.01, front: 0.86, back: 1.08 },
+      { y: -0.29, rx: 0.032, rz: 0.037, cx: -side * 0.006, cz: -0.006, front: 0.9, back: 1.04 }, // Achilles
+      { y: -0.35, rx: 0.027, rz: 0.032, cx: -side * 0.006, cz: -0.003, front: 0.92, back: 1.02 },
+      { y: -0.41, rx: 0.026, rz: 0.03, cx: -side * 0.006, front: 0.94, back: 1.0 },
+    ], 16, 0.95, side)); // calf heads behind a flat shin, never a centred tube
+    const kneeFiller = mesh(new THREE.SphereGeometry(1, 11, 8), trousersDark, 0, -0.012, -0.01);
+    kneeFiller.scale.set(0.043, 0.045, 0.04);
     knee.add(kneeFiller);
     // undersuit bellows behind the knee joint
     knee.add(loft(undersuit, [
-      { y: 0.035, rx: 0.047, rz: 0.051, cz: -0.006 },
-      { y: 0.008, rx: 0.043, rz: 0.047, cz: -0.006 },
-      { y: -0.02, rx: 0.047, rz: 0.051, cz: -0.007 },
-      { y: -0.048, rx: 0.043, rz: 0.048, cz: -0.008 },
+      { y: 0.035, rx: 0.044, rz: 0.048, cz: -0.006 },
+      { y: 0.008, rx: 0.04, rz: 0.044, cz: -0.006 },
+      { y: -0.02, rx: 0.044, rz: 0.048, cz: -0.007 },
+      { y: -0.048, rx: 0.04, rz: 0.045, cz: -0.008 },
     ], 18));
     // knee: cloth pad wrapping the joint + one small centre plate
-    limbPanel(knee, gloveMat, -0.42, 0.42, 0.055, -0.115, 0.06, 0.053,
+    limbPanel(knee, gloveMat, -0.42, 0.42, 0.055, -0.115, 0.056, 0.05,
       side * 0.014, 0.0, 0.007);
-    limbPanel(knee, plateMat, -0.22, 0.22, 0.01, -0.08, 0.063, 0.058,
+    limbPanel(knee, plateMat, -0.22, 0.22, 0.01, -0.08, 0.059, 0.055,
       side * 0.007, 0.0, 0.007);
     const kneeGroove = tube(rubber, [
       V3(-0.043, -0.022, 0.04), V3(0, -0.028, 0.055), V3(0.043, -0.022, 0.04),
@@ -1579,10 +1680,10 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     kneeGroove.castShadow = false;
     knee.add(kneeGroove);
     // gunmetal shin armour over the trouser leg, cloth showing at margins
-    limbPanel(knee, plateMat, -0.45, 0.45, -0.095, -0.31, 0.06, 0.042,
-      side * 0.012, -0.008, 0.007); // narrower shin guard, cloth margins
+    limbPanel(knee, plateMat, -0.45, 0.45, -0.095, -0.31, 0.054, 0.04,
+      side * 0.012, -0.006, 0.007); // narrower shin guard on the flat shin
     for (const pts of [
-      [V3(-side * 0.038, -0.19, 0.036), V3(-side * 0.007, -0.21, 0.047), V3(side * 0.032, -0.235, 0.034)],
+      [V3(-side * 0.036, -0.19, 0.032), V3(-side * 0.007, -0.21, 0.042), V3(side * 0.03, -0.235, 0.03)],
     ]) {
       const wrinkle = tube(trousersDark, pts, 0.0024, 12);
       wrinkle.castShadow = false;
@@ -1601,33 +1702,33 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     }
     // trouser cuff bunched over the boot shaft, dust-darkened
     knee.add(loft(trousersDark, [
-      { y: -0.325, rx: 0.042, rz: 0.046, cx: -side * 0.006, cz: -0.003 },
-      { y: -0.358, rx: 0.048, rz: 0.052, cx: -side * 0.006, cz: -0.003 },
-      { y: -0.386, rx: 0.044, rz: 0.048, cx: -side * 0.006, cz: -0.003 },
-      { y: -0.414, rx: 0.046, rz: 0.05, cx: -side * 0.006, cz: -0.003 },
-    ], 14));
+      { y: -0.325, rx: 0.04, rz: 0.044, cx: -side * 0.006, cz: -0.003, front: 0.94, back: 1.03 },
+      { y: -0.358, rx: 0.046, rz: 0.05, cx: -side * 0.006, cz: -0.003, front: 0.94, back: 1.03 },
+      { y: -0.386, rx: 0.042, rz: 0.046, cx: -side * 0.006, cz: -0.003, front: 0.95, back: 1.02 },
+      { y: -0.414, rx: 0.044, rz: 0.048, cx: -side * 0.006, cz: -0.003, front: 0.95, back: 1.02 },
+    ], 14, 0.97, side));
     const ankle = new THREE.Group();
     ankle.position.y = -0.41; // sole meets the floor at idle
     knee.add(ankle);
     ankle.add(loft(bootMat, [
-      { y: -0.05, rx: 0.044, rz: 0.05, cz: -0.004 },
-      { y: 0.03, rx: 0.046, rz: 0.053, cz: -0.005 },
-      { y: 0.09, rx: 0.045, rz: 0.052, cz: -0.005 },
-      { y: 0.145, rx: 0.043, rz: 0.05, cz: -0.005 },
-    ], 14));
+      { y: -0.05, rx: 0.042, rz: 0.048, cz: -0.004, front: 0.94, back: 1.04, inner: 0.95, outer: 1.02 },
+      { y: 0.03, rx: 0.044, rz: 0.051, cz: -0.005, front: 0.94, back: 1.04, inner: 0.95, outer: 1.02 },
+      { y: 0.09, rx: 0.043, rz: 0.05, cz: -0.005, front: 0.95, back: 1.03, inner: 0.96, outer: 1.01 },
+      { y: 0.145, rx: 0.041, rz: 0.048, cz: -0.005, front: 0.96, back: 1.02 },
+    ], 14, 0.97, side));
     // boot shaft strap + buckle: footwear hardware, not a sock tube
     ankle.add(loft(gloveDark, [
-      { y: 0.078, rx: 0.047, rz: 0.054, cz: -0.005 },
-      { y: 0.098, rx: 0.047, rz: 0.054, cz: -0.005 },
-    ], 14));
+      { y: 0.078, rx: 0.045, rz: 0.052, cz: -0.005, front: 0.95, back: 1.03 },
+      { y: 0.098, rx: 0.045, rz: 0.052, cz: -0.005, front: 0.95, back: 1.03 },
+    ], 14, 0.97, side));
     // boot upper from a shoe profile: heel, instep slope, rounded toe
     ankle.add(shoePart(bootMat, [
       [-0.076, -0.072], [-0.08, -0.02], [-0.068, 0.014], [-0.024, 0.026],
       [0.024, 0.01], [0.064, -0.028], [0.1, -0.052], [0.122, -0.068],
       [0.118, -0.08], [0.056, -0.082], [-0.024, -0.082], [-0.072, -0.08],
-    ], 0.096, 0.013)); // ~25 cm adult boot with bevel
+    ], 0.092, 0.013)); // ~25 cm adult boot with bevel
     const toeCap = mesh(new THREE.SphereGeometry(1, 12, 9), rubber, 0, -0.07, 0.1);
-    toeCap.scale.set(0.04, 0.017, 0.034);
+    toeCap.scale.set(0.037, 0.017, 0.034);
     ankle.add(toeCap);
     const tongue = roundedBox(bootMat, 0.045, 0.105, 0.016, 0.007);
     tongue.position.set(0, 0.04, 0.039);
@@ -1650,9 +1751,15 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
       [-0.08, -0.072], [-0.082, -0.086], [-0.052, -0.088], [0.074, -0.088],
       [0.122, -0.084], [0.134, -0.075], [0.128, -0.064], [0.066, -0.062],
       [-0.024, -0.064], [-0.074, -0.067],
-    ], 0.102, 0.01));
+    ], 0.098, 0.01));
+    // heel welt seam: stitched leather over the sole, not moulded plastic
+    const welt = tube(gloveDark, [
+      V3(-0.038, -0.06, -0.052), V3(0, -0.064, -0.08), V3(0.038, -0.06, -0.052),
+    ], 0.0035, 12);
+    welt.castShadow = false;
+    ankle.add(welt);
     const bootBuckle = roundedBox(plateMat, 0.011, 0.02, 0.025, 0.004);
-    bootBuckle.position.set(side * 0.047, 0.102, -0.004);
+    bootBuckle.position.set(side * 0.045, 0.102, -0.004);
     ankle.add(bootBuckle);
     const pullLoop = torus(orangeMat, 0, 0.138, -0.045, 0.013, 0.0036);
     pullLoop.rotation.x = 0.35;
@@ -1796,7 +1903,7 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     const armSwing = (w.walk * 0.38 + w.run * 0.56) * ampScale + w.turn * 0.18
       + (crouchMoving ? w.crouch * 0.14 : 0);
     const elbowBase = -(0.27 + w.idle * 0.3 + w.walk * 0.16 + w.run * 0.66 + w.crouch * 0.36 + w.turn * 0.18);
-    const armOut = 0.085 + w.idle * 0.1 + w.crouch * 0.12 + w.turn * 0.1 - w.run * 0.025;
+    const armOut = 0.08 + w.idle * 0.085 + w.crouch * 0.12 + w.turn * 0.1 - w.run * 0.025;
     const poseArm = (arm: ArmRig, side: -1 | 1, ph: number): void => {
       arm.shoulder.rotation.x = (Math.sin(ph) + 0.08 * Math.sin(ph * 2 - 0.6))
         * armSwing * (side < 0 ? 0.94 : 1.05)
@@ -1869,9 +1976,9 @@ export function buildCharacter(color: string, avatar: string, quality = 'high'):
     pelvis.position.z = -w.crouch * 0.034;
     const swell = 1 + breath * 0.013 * (w.idle + 0.3 * loco);
     torso.scale.set(swell, 1, 1 + breath * 0.022 * (w.idle + 0.3 * loco));
-    armL.shoulder.position.y = 0.358 + breath * 0.0035 * w.idle - 0.009 * w.idle
+    armL.shoulder.position.y = 0.352 + breath * 0.0035 * w.idle - 0.009 * w.idle
       + Math.sin(phase) * 0.008 * loco;
-    armR.shoulder.position.y = 0.358 + breath * 0.0035 * w.idle + 0.005 * w.idle
+    armR.shoulder.position.y = 0.352 + breath * 0.0035 * w.idle + 0.005 * w.idle
       - Math.sin(phase) * 0.008 * loco;
     strapTail.rotation.x = Math.sin(phase * 2 - 1.1) * (w.walk * 0.13 + w.run * 0.28)
       + Math.sin(t * 1.3) * 0.028 * w.idle - w.crouch * 0.18;

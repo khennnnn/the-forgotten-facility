@@ -27,7 +27,7 @@ export class GameApp{
   private keys=new Set<string>(); private partner:CharacterRig|null=null; private partnerTarget=new THREE.Vector3(13,0,-6.5); private partnerYaw=Math.PI; private partnerAnim='idle'; private partnerFlash=false; private partnerBuffer:{at:number;pos:THREE.Vector3;yaw:number;anim:string;flash:boolean;seq:number}[]=[]; private lastPartnerSeq=0; private lastStateSeq=0; private seenActions=new Set<string>(); private guestTransform:TransformState|null=null;
   private flashlight=new THREE.SpotLight(0xfff2cf,0,28,.5,.45,1.35); private clock=new THREE.Clock(); private elapsed=0;
   private lastTransformSend=0; private footstepAt=0; private nearestId=''; private terminalId=''; private codeBuffer=''; private pingPos:THREE.Vector3|null=null; private pingUntil=0;
-  private fpsFrames=0;private lastRenderAt=0;private lastShadowAt=-1; private fpsAt=performance.now(); private fps=0; private autoScale=1.25; private voiceOn=false; private muted=false;
+  private fpsFrames=0;private lastRenderAt=0;private lastShadowAt=-1; private fpsAt=performance.now(); private fps=0; private autoScale=1.35; private renderScale=1; private dragLook:{id:number;x:number;y:number}|null=null; private hadPointerLock=false; private intentionalUnlock=false; private modalReturnPause=false; private desiredPointerLock=false; private relockTimer=0; private voiceOn=false; private muted=false;
   private subtitleToken=0; private pendingChapter=1;private lastChapter=1;private cutsceneShownAt=0; private pendingState:CampaignState|null=null; private lastObjectiveKey='';
   private worldChapter=0; private worldQuality=''; private partnerKey=''; private softwareGl=false;
   /** Quality actually rendered: Auto on a software rasterizer
@@ -55,12 +55,12 @@ export class GameApp{
   private ensurePost(){
     if(this.composer)return;
     const pmrem=new THREE.PMREMGenerator(this.renderer);this.scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;this.scene.environmentIntensity=.16;
-    this.composer=new EffectComposer(this.renderer);this.composer.addPass(new RenderPass(this.scene,this.camera));
+    const samples=this.effectiveQuality()==='ultra'?8:this.effectiveQuality()==='medium'?2:4; const target=new THREE.WebGLRenderTarget(innerWidth,innerHeight,{samples,type:THREE.HalfFloatType}); this.composer=new EffectComposer(this.renderer,target);this.composer.addPass(new RenderPass(this.scene,this.camera));
     this.bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.14,.3,.9);this.composer.addPass(this.bloomPass);
-    this.gradePass=new ShaderPass({uniforms:{tDiffuse:{value:null},uSaturation:{value:.9},uContrast:{value:1.02},uVignette:{value:.2}},
+    this.gradePass=new ShaderPass({uniforms:{tDiffuse:{value:null},uSaturation:{value:.94},uContrast:{value:1.04},uVignette:{value:.16},uTexel:{value:new THREE.Vector2(1/innerWidth,1/innerHeight)},uSharpen:{value:.32}},
       vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-      fragmentShader:`uniform sampler2D tDiffuse;uniform float uSaturation;uniform float uContrast;uniform float uVignette;varying vec2 vUv;
-        void main(){vec4 c=texture2D(tDiffuse,vUv);float l=dot(c.rgb,vec3(.299,.587,.114));c.rgb=mix(vec3(l),c.rgb,uSaturation);
+      fragmentShader:`uniform sampler2D tDiffuse;uniform float uSaturation;uniform float uContrast;uniform float uVignette;uniform vec2 uTexel;uniform float uSharpen;varying vec2 vUv;
+        void main(){vec4 c=texture2D(tDiffuse,vUv);vec3 blur=(texture2D(tDiffuse,vUv+vec2(uTexel.x,0.)).rgb+texture2D(tDiffuse,vUv-vec2(uTexel.x,0.)).rgb+texture2D(tDiffuse,vUv+vec2(0.,uTexel.y)).rgb+texture2D(tDiffuse,vUv-vec2(0.,uTexel.y)).rgb)*.25;c.rgb+=(c.rgb-blur)*uSharpen;float l=dot(c.rgb,vec3(.299,.587,.114));c.rgb=mix(vec3(l),c.rgb,uSaturation);
         c.rgb=(c.rgb-.5)*uContrast+.5;vec3 hi=max(c.rgb-.75,vec3(0.0));c.rgb-=.35*hi*hi/(hi+.25);float d=distance(vUv,vec2(.5));c.rgb*=1.0-uVignette*smoothstep(.55,.95,d);gl_FragColor=c;}`});
     this.composer.addPass(this.gradePass);this.composer.addPass(new OutputPass());
   }
@@ -95,7 +95,7 @@ export class GameApp{
     if(menu){this.camera.position.set(-12.5,3.5,-9.2);this.camera.lookAt(2,2.1,6)}
   }
   private bindUi(){
-    document.addEventListener('pointerdown',()=>{void this.audio.unlock().then(()=>{this.audio.applySettings(this.settings);if(!this.inGame)this.audio.startAmbience(0)})},{once:false});
+    const unlockAudio=()=>{void this.audio.unlock().then(()=>{this.audio.applySettings(this.settings);this.audio.startAmbience(this.inGame?this.state.chapter:0)})};document.addEventListener('pointerdown',unlockAudio);document.addEventListener('keydown',unlockAudio);
     $<HTMLInputElement>('player-name').value=this.profile.name;
     $<HTMLInputElement>('player-name').addEventListener('change',e=>{this.profile.name=(e.target as HTMLInputElement).value.trim().slice(0,18)||'NOVA';this.save.profile=this.profile;writeSave(this.save)});
     $('create-btn').onclick=()=>void this.createRoom(this.pendingChapter,this.pendingState||undefined);
@@ -125,9 +125,17 @@ export class GameApp{
     $('play-again').onclick=()=>{this.state=createCampaign(Math.floor(Math.random()*1e9),1);this.lastChapter=1;$('ending').classList.add('hidden');if(this.role==='host'){this.broadcastState();this.enterGame()}else this.session?.send({kind:'request-restart'})};
     $('ending-menu').onclick=()=>this.leaveToMenu();
     document.addEventListener('keydown',e=>this.onKey(e,true));document.addEventListener('keyup',e=>this.onKey(e,false));
-    document.addEventListener('mousemove',e=>{if(document.pointerLockElement&&this.inGame&&!this.state.cutscene?.active){this.yaw-=e.movementX*.0021*this.settings.sensitivity;this.pitch-=(this.settings.invertY?-1:1)*e.movementY*.0021*this.settings.sensitivity;this.pitch=Math.max(-1.45,Math.min(1.45,this.pitch))}});
-    document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&this.inGame&&$('terminal').classList.contains('hidden')&&$('modal').classList.contains('hidden')&&$('ending').classList.contains('hidden')&&$('disconnect').classList.contains('hidden'))this.openPause()});
-    $<HTMLCanvasElement>('game-canvas').addEventListener('click',()=>{if(this.inGame&&!document.pointerLockElement&&$('pause').classList.contains('hidden'))this.lockPointer()});
+    document.addEventListener('mousemove',e=>{if(document.pointerLockElement)this.look(e.movementX,e.movementY)});
+    document.addEventListener('pointerlockchange',()=>{const locked=Boolean(document.pointerLockElement);if(locked){this.hadPointerLock=true;this.intentionalUnlock=false}else if(this.inGame&&this.hadPointerLock&&!this.intentionalUnlock&&this.noOverlay())this.openPause();this.updateLookPrompt()});
+    document.addEventListener('pointerlockerror',()=>{this.updateLookPrompt(true);this.scheduleRelock()});
+    const canvas=$<HTMLCanvasElement>('game-canvas');
+    canvas.addEventListener('pointerdown',e=>{if(!this.canLook()||document.pointerLockElement||e.button!==0)return;this.dragLook={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture?.(e.pointerId)});
+    canvas.addEventListener('pointermove',e=>{if(!this.dragLook||e.pointerId!==this.dragLook.id)return;const dx=e.clientX-this.dragLook.x,dy=e.clientY-this.dragLook.y;this.dragLook.x=e.clientX;this.dragLook.y=e.clientY;this.look(dx,dy)});
+    const endDrag=(e:PointerEvent)=>{if(this.dragLook?.id===e.pointerId)this.dragLook=null};
+    canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
+    $('look-prompt').addEventListener('click',()=>this.lockPointer());
+    document.addEventListener('contextmenu',e=>{if(this.inGame)e.preventDefault()});
+    document.addEventListener('pointerdown',e=>{if(e.button!==2||!this.inGame)return;e.preventDefault();if(document.pointerLockElement){this.desiredPointerLock=false;this.exitPointer()}else if(this.canLook())this.lockPointer();setTimeout(()=>this.updateLookPrompt(),50)});
   }
   private renderAvatars(){const row=$('avatar-row');row.innerHTML='';AVATARS.forEach(a=>{const b=document.createElement('button');b.type='button';b.className='avatar-choice'+(this.profile.avatar===a.icon?' selected':'');b.textContent=a.icon;b.style.color=a.color;b.title='Avatar';b.onclick=()=>{this.profile.avatar=a.icon;this.profile.color=a.color;this.save.profile=this.profile;writeSave(this.save);this.renderAvatars();this.audio.ui()};row.appendChild(b)})}
   private updateContinue(){const cp=this.save.checkpoint;const btn=$('continue-btn');btn.classList.toggle('hidden',!cp);if(cp)$('continue-detail').textContent=`${chapterDef(cp.chapter).title} • checkpoint đã lưu`}
@@ -178,7 +186,7 @@ export class GameApp{
     this.loadWorld(this.state.chapter);if(!preservePosition){const spawn=this.world!.spawns[this.role];this.playerPos.copy(spawn);this.yaw=Math.PI;this.pitch=0}
     this.lastChapter=this.state.chapter;this.cutsceneShownAt=Date.now();this.rebuildPartner();this.updateHud(true);this.saveCheckpoint();this.audio.startAmbience(this.state.chapter);this.audio.play('transition');
     this.showSubtitle('ECHO',this.settings.lang==='vi'?'Hai người đã tỉnh. Đừng đi một mình.':'You are awake. Do not walk alone.',5200);
-    this.toast(this.settings.lang==='vi'?'Bấm vào màn hình':'Click the screen',this.settings.lang==='vi'?'để khóa chuột và nhìn quanh.':'to capture the mouse and look around.');
+    this.updateLookPrompt();
   }
   private rebuildPartner(){const p=this.remoteProfile||{name:'Partner',avatar:'⬟',color:'#ffb454'};const key=`${p.color}|${p.avatar}|${this.effectiveQuality()}`;
     // Profile messages arrive repeatedly; rebuilding the character
@@ -245,12 +253,12 @@ export class GameApp{
     const inv=[...this.state.inventory.host,...this.state.inventory.guest];const unique=[...new Set(inv)];
     $('inventory-strip').innerHTML=unique.map(id=>`<span class="inv-chip">${ITEMS[id]?.icon||'◇'} ${ITEMS[id]?.[this.settings.lang]||id}</span>`).join('');
     this.updatePartnerCard();
-    const cs=this.state.cutscene;const showCs=Boolean(cs?.active&&Date.now()-this.cutsceneShownAt<9000);
+    const cs=this.state.cutscene;const showCs=Boolean(cs?.active&&Date.now()-this.cutsceneShownAt<4000);
     $('cutscene-ui').classList.toggle('hidden',!showCs);
     if(showCs){$('cutscene-title').textContent=def.title;$('skip-cutscene').textContent=this.settings.lang==='vi'?'Bỏ qua (cả hai cùng bấm)':'Skip (both press)';$('skip-status').textContent=cs!.skipVotes.length?`${cs!.skipVotes.length}/2`:''}
   }
   private showEnding(){
-    this.audio.ending();document.body.classList.add('cinematic');document.exitPointerLock?.();$('ending').classList.remove('hidden');$('hud').classList.add('hidden');
+    this.audio.ending();document.body.classList.add('cinematic');this.exitPointer();$('ending').classList.remove('hidden');$('hud').classList.add('hidden');this.updateLookPrompt();
     const ending=ENDINGS[this.state.ending||'escape']||ENDINGS.escape;const vi=this.settings.lang==='vi';
     $('ending-title').textContent=vi?ending.titleVi:ending.titleEn;
     const memoryNote=this.state.choices.memory==='preserve'?(vi?' Ký ức ECHO được giữ lại, nên quá khứ không bị xóa.':' ECHO’s memory was preserved, so the past was not erased.'):this.state.choices.memory==='delete'?(vi?' Ký ức ECHO đã bị xóa, và sự im lặng ấy sẽ đi theo hai bạn.':' ECHO’s memory was deleted, and that silence will follow you.'):'';
@@ -268,8 +276,8 @@ export class GameApp{
     $('ending-stats').innerHTML=[[mins+'m',statLabels[0]],[this.state.stats.interactions,statLabels[1]],[this.state.stats.secrets,statLabels[2]],[this.state.stats.hints,statLabels[3]],[this.state.achievements.length,statLabels[4]],[this.state.stats.resets,statLabels[5]]].map(([v,l])=>`<div class="stat-card"><strong>${v}</strong><span>${l}</span></div>`).join('');
     $('credits').innerHTML=vi?'<strong>THE FORGOTTEN FACILITY</strong><br>NOVA & KAI · Dr. Elena Voss · ECHO · HELIX-9. Toàn bộ hình ảnh, âm thanh tổng hợp và nội dung được tạo nguyên bản cho dự án này.':'<strong>THE FORGOTTEN FACILITY</strong><br>NOVA & KAI · Dr. Elena Voss · ECHO · HELIX-9. All art, synthesized audio and content were created originally for this project.';
   }
-  private leaveToMenu(){document.body.classList.remove('cinematic');this.session?.close();this.session=null;this.inGame=false;this.started=false;this.localReady=false;this.remoteReady=false;this.remoteProfile=null;document.exitPointerLock?.();$('hud').classList.add('hidden');$('lobby').classList.remove('active');$('pause').classList.add('hidden');$('ending').classList.add('hidden');this.hideDisconnect();$('menu').classList.add('active');this.loadWorld(1,true);this.audio.startAmbience(0);this.updateContinue()}
-  private showDisconnect(){document.exitPointerLock?.();$('disconnect').classList.remove('hidden');$('disconnect-title').textContent=t(this.settings.lang,'disconnected');$('disconnect-body').textContent=this.role==='guest'?t(this.settings.lang,'hostLeft'):t(this.settings.lang,'partnerOffline');($('reconnect-btn') as HTMLElement).style.display=this.role==='guest'?'':'none'}
+  private leaveToMenu(){document.body.classList.remove('cinematic');this.session?.close();this.session=null;this.inGame=false;this.started=false;this.localReady=false;this.remoteReady=false;this.remoteProfile=null;this.exitPointer();$('hud').classList.add('hidden');$('lobby').classList.remove('active');$('pause').classList.add('hidden');$('ending').classList.add('hidden');this.hideDisconnect();$('menu').classList.add('active');this.loadWorld(1,true);this.audio.startAmbience(0);this.updateContinue();this.updateLookPrompt()}
+  private showDisconnect(){this.exitPointer();$('disconnect').classList.remove('hidden');$('disconnect-title').textContent=t(this.settings.lang,'disconnected');$('disconnect-body').textContent=this.role==='guest'?t(this.settings.lang,'hostLeft'):t(this.settings.lang,'partnerOffline');($('reconnect-btn') as HTMLElement).style.display=this.role==='guest'?'':'none';this.updateLookPrompt()}
   private hideDisconnect(){$('disconnect').classList.add('hidden')}
   private async reconnect(){if(this.role!=='guest')return;this.hideDisconnect();await this.joinRoom(this.roomCode,sessionStorage.getItem('tff.session.'+this.roomCode)||this.session?.sessionToken||'')}
   private async toggleVoice(){
@@ -288,7 +296,7 @@ export class GameApp{
     if(key==='q')this.sendPing();
     if(key==='v'){const qc=$('quick-chat');qc.classList.toggle('hidden');qc.innerHTML=(this.settings.lang==='vi'?['1 — Tôi thấy rồi','2 — Chờ tôi','3 — Đếm rồi bấm cùng lúc','4 — Đọc manh mối cho tôi']:['1 — I see it','2 — Wait for me','3 — Count, then press together','4 — Read me your clue']).join('<br>')}
     if(['1','2','3','4'].includes(key)){const texts=this.settings.lang==='vi'?['Tôi thấy rồi.','Chờ tôi một chút.','Đếm rồi bấm cùng lúc nhé.','Đọc manh mối của bạn cho tôi nghe.']:['I see it.','Wait for me a moment.','Count, then press together.','Read me your clue.'];const text=texts[Number(key)-1];this.toast(this.profile.name,text);this.session?.send({kind:'quickchat',from:this.profile.name,text});$('quick-chat').classList.add('hidden')}
-    if(key==='escape'&&!$('terminal').classList.contains('hidden'))this.closeTerminal();
+    if(key==='escape'){if(!$('terminal').classList.contains('hidden'))this.closeTerminal();else if(this.noOverlay())this.openPause()}
   }
   private sendPing(){const dir=new THREE.Vector3();this.camera.getWorldDirection(dir);const pos=this.playerPos.clone().add(dir.multiplyScalar(7));pos.y=Math.max(.4,pos.y);this.state.stats.pings++;this.showPing(pos,this.profile.name);this.session?.send({kind:'ping',from:this.profile.name,pos:{x:pos.x,y:pos.y,z:pos.z}});this.audio.play('ping')}
   private showPing(pos:THREE.Vector3,from:string){this.pingPos=pos;this.pingUntil=performance.now()+6000;this.toast('Ping',from);this.audio.spatial('ping',pos.x,pos.y,pos.z)}
@@ -299,7 +307,7 @@ export class GameApp{
     this.dispatch({type:'interact',id});
   }
   private openTerminal(id:string){
-    this.terminalId=id;this.codeBuffer='';document.exitPointerLock?.();$('terminal').classList.remove('hidden');$('terminal').classList.add('active');
+    this.terminalId=id;this.codeBuffer='';this.exitPointer();$('terminal').classList.remove('hidden');$('terminal').classList.add('active');this.updateLookPrompt();
     const title=$('terminal-title'),body=$('terminal-body'),actions=$('terminal-actions');actions.innerHTML='';
     const vi=this.settings.lang==='vi';const callsign=this.role==='host'?'NOVA':'KAI';
     if(id.endsWith('-echo-choice')){const def2=ECHO_CHOICES[this.state.chapter];title.textContent=vi?def2.titleVi:def2.titleEn;
@@ -332,9 +340,10 @@ export class GameApp{
     const close=document.createElement('button');close.className='terminal-btn';close.textContent=vi?'Đóng':'Close';close.onclick=()=>this.closeTerminal();actions.appendChild(close);
   }
   private closeTerminal(){$('terminal').classList.add('hidden');$('terminal').classList.remove('active');if(this.inGame)this.lockPointer()}
-  private openModal(html:string){$('modal-content').innerHTML=html;$('modal').classList.remove('hidden');$('modal').classList.add('active');document.exitPointerLock?.()}
-  private closeModal(){$('modal').classList.add('hidden');$('modal').classList.remove('active');if(this.inGame&&$('pause').classList.contains('hidden'))this.lockPointer()}
+  private openModal(html:string){$('modal-content').innerHTML=html;$('modal').classList.remove('hidden');$('modal').classList.add('active');this.exitPointer();this.updateLookPrompt()}
+  private closeModal(){$('modal').classList.add('hidden');$('modal').classList.remove('active');if(this.modalReturnPause&&this.inGame){this.modalReturnPause=false;$('pause').classList.remove('hidden');$('pause').classList.add('active');this.updateLookPrompt()}else if(this.inGame&&$('pause').classList.contains('hidden'))this.lockPointer()}
   private openSettings(fromPause=false){
+    if(fromPause){this.modalReturnPause=true;$('pause').classList.add('hidden');$('pause').classList.remove('active')}
     const s=this.settings,vi=s.lang==='vi';
     this.openModal(`<p class="eyebrow">SYSTEM</p><h2>${t(s.lang,'settings')}</h2><div class="settings-grid">
       ${selectSetting('quality',vi?'Chất lượng đồ họa':'Graphics quality',s.quality,[['auto','Auto'],['low','Low'],['medium','Medium'],['high','High'],['ultra','Ultra']])}
@@ -348,8 +357,8 @@ export class GameApp{
     </div><p>${vi?'Thay đổi áp dụng ngay và được lưu trên máy này.':'Changes apply immediately and are saved on this computer.'}</p>`);
     $('modal-content').querySelectorAll('[data-setting]').forEach(el=>{el.addEventListener('input',()=>{const key=(el as HTMLElement).dataset.setting as keyof Settings;const input=el as HTMLInputElement;const val=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;(this.settings as any)[key]=val;this.applySettings();this.saveSettings();if(key==='lang')this.openSettings(fromPause)})});
   }
-  private openGuide(_fromPause=false){const vi=this.settings.lang==='vi';this.openModal(`<p class="eyebrow">FIELD MANUAL</p><h2>${t(this.settings.lang,'guide')}</h2>
-    <div class="settings-grid"><div><h3>${vi?'Di chuyển':'Movement'}</h3><ul><li><kbd>W A S D</kbd> ${vi?'di chuyển':'move'}</li><li><kbd>Shift</kbd> ${vi?'chạy':'run'} · <kbd>Ctrl/C</kbd> ${vi?'ngồi':'crouch'} · <kbd>Space</kbd> ${vi?'nhảy':'jump'}</li><li>${vi?'Chuột để nhìn quanh (Pointer Lock)':'Mouse to look (Pointer Lock)'}</li></ul></div>
+  private openGuide(fromPause=false){if(fromPause){this.modalReturnPause=true;$('pause').classList.add('hidden');$('pause').classList.remove('active')}const vi=this.settings.lang==='vi';this.openModal(`<p class="eyebrow">FIELD MANUAL</p><h2>${t(this.settings.lang,'guide')}</h2>
+    <div class="settings-grid"><div><h3>${vi?'Di chuyển':'Movement'}</h3><ul><li><kbd>W A S D</kbd> ${vi?'di chuyển':'move'}</li><li><kbd>Shift</kbd> ${vi?'chạy':'run'} · <kbd>Ctrl/C</kbd> ${vi?'ngồi':'crouch'} · <kbd>Space</kbd> ${vi?'nhảy':'jump'}</li><li>${vi?'Bấm màn hình khóa chuột để nhìn quanh · Chuột phải hiện/ẩn con chuột':'Click screen to capture mouse and look · Right-click shows/hides cursor'}</li></ul></div>
     <div><h3>${vi?'Phối hợp':'Co-op'}</h3><ul><li><kbd>E</kbd> ${vi?'tương tác':'interact'} · <kbd>F</kbd> ${vi?'đèn pin':'flashlight'}</li><li><kbd>Q</kbd> ping · <kbd>V</kbd> + <kbd>1-4</kbd> quick chat</li><li><kbd>Tab</kbd> ${vi?'hành trang':'inventory'} · <kbd>H</kbd> ${vi?'gợi ý':'hint'}</li></ul></div></div>
     <p>${vi?'Mỗi người nhìn thấy thông tin khác nhau. Hãy nói chuyện thật với nhau; game không hiển thị manh mối riêng hay phiếu bầu của người còn lại trên máy của bạn. Chủ phòng mang mã danh NOVA, khách mang mã danh KAI.':'Each player sees different information. Talk to each other; the game does not show your partner’s private clue or vote on your computer. The host carries the callsign NOVA, the guest KAI.'}</p>`)}
   private openAbout(){const vi=this.settings.lang==='vi';this.openModal(`<p class="eyebrow">ECHO ARCHIVE</p><h2>THE FORGOTTEN FACILITY</h2><p>${vi?'Năm 2087, NOVA và KAI tỉnh dậy trong HELIX-9, cơ sở nghiên cứu dưới lòng đất do Dr. Elena Voss xây dựng và AI ECHO kiểm soát. Đây là game co-op first-person nguyên bản cho đúng hai người trên hai máy tính, với puzzle bất đối xứng và lựa chọn chung.':'In 2087, NOVA and KAI wake inside HELIX-9, an underground research facility built by Dr. Elena Voss and controlled by the AI ECHO. This is an original first-person co-op game for exactly two players on two computers, built around asymmetric puzzles and shared choices.'}</p><p>${vi?'Toàn bộ hình ảnh, âm thanh tổng hợp và nội dung trong bản này được tạo nguyên bản cho dự án.':'All art, synthesized audio and content in this build were created originally for the project.'}</p>`)}
@@ -359,15 +368,22 @@ export class GameApp{
     const cards=[...mine.map(id=>({id,owner:vi?'Bạn cầm':'You carry'})),...partner.map(id=>({id,owner:vi?'Người còn lại cầm':'Partner carries'}))];
     this.openModal(`<p class="eyebrow">INVENTORY</p><h2>${t(this.settings.lang,'inventory')}</h2>${cards.length?`<div class="inventory-grid">${cards.map(({id,owner})=>`<button class="item-card" data-item="${id}"><span class="item-icon">${ITEMS[id]?.icon||'◇'}</span><strong>${ITEMS[id]?.[this.settings.lang]||id}</strong><p>${owner}</p><p>${this.settings.lang==='vi'?ITEMS[id]?.descVi:ITEMS[id]?.descEn}</p></button>`).join('')}</div>`:`<p>${vi?'Hành trang trống. Vật phẩm nhặt được sẽ xuất hiện ở đây để quan sát và sử dụng.':'Your inventory is empty. Collected items appear here for inspection and use.'}</p>`}`);
     $('modal-content').querySelectorAll('[data-item]').forEach(b=>b.addEventListener('click',()=>{const id=(b as HTMLElement).dataset.item;if(id){this.closeModal();this.toast(ITEMS[id]?.[this.settings.lang]||id,vi?'Mang vật phẩm tới thang máy/cổng ở phía bắc.':'Take the item to the elevator/gate in the north.')}}))}
-  private openPause(){if(!this.inGame)return;$('pause').classList.remove('hidden');$('pause').classList.add('active');document.exitPointerLock?.()}
-  private resumeGame(){$('pause').classList.add('hidden');$('pause').classList.remove('active');this.closeModal();this.lockPointer()}
-  private lockPointer(){if(this.inGame&&!document.pointerLockElement)$<HTMLCanvasElement>('game-canvas').requestPointerLock()}
-  private applySettings(){applyI18n(this.settings.lang);$('lang-toggle').textContent=this.settings.lang==='vi'?'EN':'VI';this.camera.fov=this.settings.fov;this.camera.updateProjectionMatrix();this.audio.applySettings(this.settings);this.resize();if(this.inGame)this.updateHud(true);this.renderLobbySafe()}
+  private openPause(){if(!this.inGame)return;$('pause').classList.remove('hidden');$('pause').classList.add('active');this.exitPointer();this.updateLookPrompt()}
+  private resumeGame(){this.modalReturnPause=false;$('pause').classList.add('hidden');$('pause').classList.remove('active');this.closeModal();this.lockPointer()}
+  private noOverlay(){return ['pause','terminal','modal','ending','disconnect'].every(id=>$(id).classList.contains('hidden'))}
+  private canLook(){return this.inGame&&this.noOverlay()}
+  private look(dx:number,dy:number){if(!this.canLook())return;if(this.state.cutscene?.active)this.cutsceneShownAt=0;const k=.0021*this.settings.sensitivity;this.yaw-=dx*k;this.pitch-=(this.settings.invertY?-1:1)*dy*k;this.pitch=Math.max(-1.45,Math.min(1.45,this.pitch))}
+  private exitPointer(){this.intentionalUnlock=true;this.desiredPointerLock=false;window.clearTimeout(this.relockTimer);document.exitPointerLock?.()}
+  private scheduleRelock(){window.clearTimeout(this.relockTimer);if(!this.desiredPointerLock)return;this.relockTimer=window.setTimeout(()=>{if(this.desiredPointerLock&&this.canLook()&&!document.pointerLockElement)this.lockPointer()},450)}
+  private updateLookPrompt(failed=false){const el=$('look-prompt');const show=this.canLook()&&!document.pointerLockElement;el.classList.toggle('hidden',!show);if(show){const vi=this.settings.lang==='vi';el.innerHTML=failed?(vi?'<strong>Pointer Lock bị chặn</strong><span>Giữ chuột trái kéo để nhìn, chuột phải hoặc bấm để thử khóa chuột lại</span>':'<strong>Pointer Lock was blocked</strong><span>Hold left mouse and drag to look, right-click or click to retry mouse capture</span>'):(vi?'<strong>Bấm để khóa chuột & nhìn quanh</strong><span>Chuột phải: hiện/ẩn con chuột · Giữ chuột trái kéo để nhìn · Esc tạm dừng</span>':'<strong>Click to capture mouse & look around</strong><span>Right-click: show/hide cursor · Hold left mouse and drag · Esc to pause</span>')}}
+  private lockPointer(){if(!this.canLook()||document.pointerLockElement)return;this.desiredPointerLock=true;const canvas=$<HTMLCanvasElement>('game-canvas');try{const req=(canvas as any).requestPointerLock({unadjustedMovement:true});if(req?.catch)req.catch(()=>{try{const retry=canvas.requestPointerLock() as any;if(retry?.catch)retry.catch(()=>{this.updateLookPrompt(true);this.scheduleRelock()})}catch{this.updateLookPrompt(true)}})}catch{try{const retry=canvas.requestPointerLock() as any;if(retry?.catch)retry.catch(()=>{this.updateLookPrompt(true);this.scheduleRelock()})}catch{this.updateLookPrompt(true);this.scheduleRelock()}}}
+  private applySettings(){applyI18n(this.settings.lang);$('lang-toggle').textContent=this.settings.lang==='vi'?'EN':'VI';this.camera.fov=this.settings.fov;this.camera.updateProjectionMatrix();this.audio.applySettings(this.settings);this.resize();this.updateLookPrompt();if(this.inGame)this.updateHud(true);this.renderLobbySafe()}
   private renderLobbySafe(){if($('lobby').classList.contains('active'))this.renderLobby()}
   private saveSettings(){this.save.settings=this.settings;writeSave(this.save)}
-  private resize(){const w=innerWidth,h=innerHeight;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();const q=this.effectiveQuality();const scale=q==='low'?.55:q==='medium'?1.25:q==='high'?1.6:q==='ultra'?2:this.autoScale;this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,scale));this.renderer.setSize(w,h);this.renderer.shadowMap.enabled=q!=='low';
+  private resize(){const w=innerWidth,h=innerHeight;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();const q=this.effectiveQuality();const dpr=devicePixelRatio||1;let scale=q==='low'?.75:q==='medium'?Math.min(Math.max(dpr,1),1.25):q==='high'?Math.min(Math.max(dpr,1.5),2):q==='ultra'?Math.min(Math.max(dpr,2),2.5):Math.min(Math.max(dpr,this.autoScale),2);const maxPixels=q==='ultra'?12582912:q==='high'||q==='auto'?8294400:5184000;scale=Math.min(scale,Math.sqrt(maxPixels/Math.max(1,w*h)));this.renderScale=scale;this.renderer.setPixelRatio(scale);this.renderer.setSize(w,h);this.renderer.shadowMap.enabled=q!=='low';
     if(q!=='low')this.ensurePost();
-    this.composer?.setPixelRatio(Math.min(devicePixelRatio||1,scale));this.composer?.setSize(w,h);
+    this.composer?.setPixelRatio(scale);this.composer?.setSize(w,h);if(this.gradePass)this.gradePass.uniforms.uTexel.value.set(1/Math.max(1,w*scale),1/Math.max(1,h*scale));
+    const aniso=Math.min(this.renderer.capabilities.getMaxAnisotropy(),q==='low'?4:q==='medium'?8:16);this.scene.traverse(o=>{const m=(o as any).material;for(const mat of Array.isArray(m)?m:m?[m]:[])for(const v of Object.values(mat))if((v as any)?.isTexture){(v as any).anisotropy=aniso;(v as any).needsUpdate=true}});
     if(this.bloomPass){this.bloomPass.enabled=q!=='low';this.bloomPass.strength=q==='ultra'?.17:q==='high'?.14:.11}
     this.scene.environmentIntensity=q==='low'?.12:q==='ultra'?.28:.2;
     if(this.lastQuality&&this.lastQuality!==q&&this.world){const ch=this.worldChapter||this.state.chapter;const pos=this.playerPos.clone();this.loadWorld(ch,!this.inGame,true);this.playerPos.copy(pos);this.partnerKey='';if(this.inGame)this.rebuildPartner()}
@@ -414,9 +430,9 @@ export class GameApp{
     const rawDt=this.clock.getDelta();const dt=Math.min(.05,rawDt);this.elapsed+=dt;
     if(this.inGame&&$('pause').classList.contains('hidden')&&$('terminal').classList.contains('hidden'))this.updatePlayer(dt);
     else if(!this.inGame){this.camera.position.set(-12.8+Math.sin(this.elapsed*.11)*.8,2.7+Math.sin(this.elapsed*.17)*.22,-9.4+Math.cos(this.elapsed*.09)*.5);this.camera.lookAt(1.5,1.9,6)}
-    const csActive=this.inGame&&this.state.cutscene?.active&&Date.now()-this.cutsceneShownAt<9000;
+    const csActive=this.inGame&&this.state.cutscene?.active&&Date.now()-this.cutsceneShownAt<4000;
     document.body.classList.toggle('cinematic',Boolean(csActive));
-    if(csActive){const k=Math.min(1,(Date.now()-this.cutsceneShownAt)/9000);const ease=k*k*(3-2*k);
+    if(csActive){const k=Math.min(1,(Date.now()-this.cutsceneShownAt)/4000);const ease=k*k*(3-2*k);
       const from=new THREE.Vector3(this.role==='host'?-13:13,3.4,-9.5),to=new THREE.Vector3(this.role==='host'?-5:5,2.1,-3.5);
       this.camera.position.lerpVectors(from,to,ease);this.camera.lookAt(0,2.2,7)}
     this.world?.update(this.elapsed,dt,this.state);
@@ -426,19 +442,19 @@ export class GameApp{
     else $('ping-marker').classList.add('hidden');
     if(this.effectiveQuality()!=='low'&&this.elapsed-this.lastShadowAt>1.4){this.renderer.shadowMap.needsUpdate=true;this.lastShadowAt=this.elapsed}this.renderer.info.reset();if(this.effectiveQuality()==='low'||!this.composer)this.renderer.render(this.scene,this.camera);else this.composer.render();
     this.fpsFrames++;const now=performance.now();if(now-this.fpsAt>1000){this.fps=Math.round(this.fpsFrames*1000/(now-this.fpsAt));this.fpsFrames=0;this.fpsAt=now;$('fps-label').textContent=this.inGame?`${this.fps} FPS · ${this.settings.quality.toUpperCase()} · ${this.session?.latency||0} ms`:'';
-      if(this.effectiveQuality()==='auto'){if(this.fps<42&&this.autoScale>.7){this.autoScale=Math.max(.7,this.autoScale-.25);this.resize()}else if(this.fps>58&&this.autoScale<1.75){this.autoScale+=.15;this.resize()}}}
+      if(this.settings.quality==='auto'&&this.inGame&&!this.softwareGl){if(this.fps<38&&this.autoScale>1){this.autoScale=Math.max(1,this.autoScale-.1);this.resize()}else if(this.fps>58&&this.autoScale<1.6){this.autoScale=Math.min(1.6,this.autoScale+.1);this.resize()}}}
   };
   private exposeTestHooks(){
     (window as any).__TFF_TEST__={
       app:this,
       getState:()=>structuredClone(this.state),getRole:()=>this.role,getRoomCode:()=>this.roomCode,isInGame:()=>this.inGame,
-      getPlayer:()=>({x:this.playerPos.x,y:this.playerPos.y,z:this.playerPos.z,yaw:this.yaw}),
+      getPlayer:()=>({x:this.playerPos.x,y:this.playerPos.y,z:this.playerPos.z,yaw:this.yaw,pitch:this.pitch,pointerLocked:Boolean(document.pointerLockElement)}),
       action:(a:Action)=>this.dispatch(a),interact:(id:string)=>this.dispatch({type:'interact',id}),terminal:(id:string,value:string)=>this.dispatch({type:'terminal',id,value}),
       teleport:(x:number,z:number,yaw=0)=>{this.playerPos.set(x,1.7,z);this.yaw=yaw},
       setReady:(v:boolean)=>{this.localReady=v;this.session?.sendProfile(v);this.renderLobby()},
       start:()=>this.hostStart(),createRoom:(chapter=1)=>this.createRoom(chapter),joinRoom:(code:string)=>this.joinRoom(code),
       forceDisconnect:()=>{this.session?.reliable?.close();this.session?.stateConn?.close()},voiceState:()=>({on:this.voiceOn,muted:this.muted}),ping:()=>this.sendPing(),quickChat:(text:string)=>{this.toast(this.profile.name,text);this.session?.send({kind:'quickchat',from:this.profile.name,text})},leave:()=>this.leaveToMenu(),setChapter:(chapter:number)=>{if(this.role!=='host')return;this.state=createCampaign(this.state.seed,chapter);this.lastChapter=chapter;this.broadcastState();this.session?.send({kind:'start',state:sanitizeState(this.state,'guest')});this.enterGame()},
-      getNet:()=>this.session?.diagnostics(),metrics:()=>({fps:this.fps,drawCalls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,geometries:this.renderer.info.memory.geometries,textures:this.renderer.info.memory.textures,audioLevel:this.audio.level(),audio:this.audio.state()})
+      getNet:()=>this.session?.diagnostics(),metrics:()=>({fps:this.fps,renderScale:this.renderScale,canvasWidth:this.renderer.domElement.width,canvasHeight:this.renderer.domElement.height,quality:this.effectiveQuality(),drawCalls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,geometries:this.renderer.info.memory.geometries,textures:this.renderer.info.memory.textures,audioLevel:this.audio.level(),audio:this.audio.state()})
     };
   }
 }

@@ -27,7 +27,7 @@ function dotSprite(): THREE.Texture {
  *  painted into a fine vertex grid so the door never reads as a
  *  flat orange pane with a white circle sticker (audit). */
 function dawnPanel(w: number, h: number, phase = 0): THREE.Mesh {
-  const geo = new THREE.PlaneGeometry(w, h, 36, 48);
+  const geo = new THREE.PlaneGeometry(w, h, 44, 56); // rebuild29: finer skyline teeth
   const uv = geo.attributes.uv;
   const colors = new Float32Array(uv.count * 3);
   const stops: [number, number][] = [[0, 0x160806], [0.16, 0x571f08], [0.34, 0xb84810],
@@ -68,6 +68,20 @@ function dawnPanel(w: number, h: number, phase = 0): THREE.Mesh {
       (1 - smooth(farRidge - 0.014, farRidge + 0.014, t)) * 0.85);
     const rimFar = Math.exp(-Math.pow((t - farRidge) / 0.012, 2));
     cA.lerp(new THREE.Color(0xffa050), rimFar * 0.32);
+    // Rebuild 29 parallax: a mid ridge + distant tower row between
+    // the far ridge and the near pines, plus a sun-reflection
+    // column - four painted depths before the real mullions/glass.
+    const midRidge = 0.22 + Math.sin(u * 9 + 2.6 + phase) * 0.04
+      + Math.sin(u * 23 + 1) * 0.018;
+    cA.lerp(new THREE.Color(0x2c1e20),
+      (1 - smooth(midRidge - 0.01, midRidge + 0.01, t)) * 0.9);
+    const towerTop = 0.34 + (Math.abs(Math.sin(Math.floor(u * 14 + phase) * 12.9898)) % 1) * 0.14;
+    const towerBand = (1 - smooth(towerTop - 0.006, towerTop + 0.006, t))
+      * smooth(0.24, 0.26, t) * (u < 0.3 || u > 0.74 ? 1 : 0.25);
+    cA.lerp(new THREE.Color(0x3c2a30), towerBand * 0.55);
+    const sunCol = Math.exp(-Math.pow((u - 0.66) / 0.09, 2))
+      * smooth(0.05, 0.3, t) * (1 - smooth(0.55, 0.68, t));
+    cA.lerp(new THREE.Color(0xffb060), sunCol * 0.3);
     const nearRidge = 0.15 + Math.sin(u * 11 + 4 + phase) * 0.035
       + Math.abs(Math.sin(u * 64 + phase * 3)) * 0.022;
     cA.lerp(new THREE.Color(0x120d0b),
@@ -469,6 +483,16 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
         putBevel(std(0x46524a, 0.66, 0.36), sx * 1.69, 2.34, 0.17, 0.045, 1.88, 0.08);
         putBevel(shell, sx * 1.7, 3.52, 0.3, 0.05, 0.16, 0.44, 0.38);   // hood cheek
       }
+      // Rebuild 29 carcass finish: worn vertical arrises on both
+      // front corners, hood underside shade, and a cable tray under
+      // the sill with two drops into the plinth - one cast shell
+      // with services, not stacked slabs.
+      for (const sx of [-1, 1])
+        put(wornMat, sx * 1.66, 2.34, 0.36, 0.025, 2.2, 0.025);
+      put(cavity, 0, 3.5, 0.44, 3.3, 0.05, 0.3, 0.38);
+      putBevel(std(0x424e46, 0.7, 0.35), -0.4, 1.13, 0.52, 2.2, 0.07, 0.3);
+      pipe(cableMat, [[-1.2, 1.16, 0.52], [-0.4, 1.1, 0.56], [0.5, 1.16, 0.52]], 0.026);
+      pipe(panelLight, [[0.62, 1.14, 0.5], [0.62, 0.94, 0.42], [0.8, 0.78, 0.3]], 0.032);
       // --- Door face (rebuild 26): kit chamfer plate with its
       // pressed frame ring + baked wear, rendered through the shared
       // vertex-coloured material. Inside the ring, three recessed
@@ -485,6 +509,13 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
         0, 0, 0, [0, 0, 0], [1, 1, 1], false);
       const register = (cu: number, cy: number, w: number, h: number, v: number) => {
         put(fieldMat, cu, cy, v, w, h, 0.02);
+        // Rebuild 29 pressed-well occlusion: deep shade under the
+        // head reveal, bounce line at the foot, darker hinge-side
+        // wall - the field is a recess, not a flat inset rectangle.
+        put(cavity, cu, cy + h / 2 - 0.045, v + 0.012, w * 0.97, 0.07, 0.012);
+        put(wornMat, cu, cy - h / 2 + 0.03, v + 0.012, w * 0.97, 0.022, 0.012);
+        put(cavity, cu - w / 2 + 0.035, cy, v + 0.012, 0.05, h * 0.94, 0.012);
+        put(std(0x5d6a5f, 0.62, 0.4), cu + w / 2 - 0.03, cy, v + 0.012, 0.03, h * 0.94, 0.012);
         putBevel(wornMat, cu, cy + h / 2, v + 0.014, w, 0.035, 0.03);
         putBevel(cavity, cu, cy - h / 2, v + 0.014, w, 0.045, 0.03);
         putBevel(std(0x5d6a5f, 0.62, 0.4), cu - w / 2, cy, v + 0.014, 0.035, h, 0.03);
@@ -515,30 +546,64 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
       put(fieldMat, -0.82, 2.61, 0.48, 1.12, 0.045, 0.05);
       putPlane(bayScreenMat, -0.82, 2.98, 0.485, 1.0, 0.6);
       putPlane(mats.glass, -0.82, 2.98, 0.5, 1.02, 0.62);
+      // Rebuild 29 glass-well depth: angled reveal walls, rubber
+      // gasket line inside the bezel, bezel shadow across the glass
+      // head and two diagonal reflection streaks over the pane.
+      put(cavity, -0.82, 3.3, 0.47, 1.04, 0.07, 0.06, 0.55);
+      put(std(0x5c6a64, 0.6, 0.4), -0.82, 2.66, 0.47, 1.04, 0.07, 0.06, -0.55);
+      put(cavity, -0.82, 3.24, 0.505, 1.0, 0.05, 0.012);
+      seg(wornMat, -1.18, 3.26, 0.515, -0.62, 2.72, 0.515, 0.02);
+      seg(panelLight, -0.98, 3.28, 0.515, -0.52, 2.84, 0.515, 0.009);
       // Machined status strip under the screen: flush lenses only.
       putBevel(fieldMat, -0.82, 2.52, 0.45, 1.0, 0.09, 0.04);
       for (let i = 0; i < 3; i++)
         putCyl(i === variant % 3 ? lampMat : dimAccent, -1.14 + i * 0.32, 2.52, 0.475, 0.026, 0.02);
       // --- Gauges: one large, one small, glass over warm dials
       const gauge = (gu: number, gy: number, r: number, needle: number) => {
-        putCyl(fieldMat, gu, gy, 0.46, r * 1.1, 0.09);
-        putCyl(panelLight, gu, gy, 0.5, r * 1.02, 0.045);
-        putCyl(std(0xcfc8b4, 0.62, 0.1), gu, gy, 0.525, r * 0.88, 0.03);
-        for (let i = 0; i < 5; i++) {
-          const a = Math.PI * (0.82 - i * 0.41);
-          put(cavity, gu + Math.cos(a) * r * 0.68, gy + Math.sin(a) * r * 0.68,
-            0.545, r * 0.16, r * 0.05, 0.012, 0);
+        // Rebuild 29 instrument: shadow socket, tapered rear can,
+        // stepped bezel (dark outer ring, worn lip, rubber gasket),
+        // recessed shaded dial with radial ticks + danger arc,
+        // tapered needle with counterweight and cast shadow, domed
+        // hub, CONVEX glass dome with two glints, bezel screws and
+        // a copper impulse pipe dropping to the register below.
+        putCyl(cavity, gu, gy - r * 0.06, 0.445, r * 1.18, 0.03);       // socket shadow
+        putCyl(fieldMat, gu, gy, 0.47, r * 1.08, 0.1);                  // rear can
+        putCyl(std(0x39423e, 0.58, 0.45), gu, gy, 0.515, r * 1.04, 0.05); // outer bezel
+        putCyl(panelLight, gu, gy, 0.545, r * 0.97, 0.04);              // worn lip
+        putCyl(cavity, gu, gy, 0.552, r * 0.9, 0.03);                   // gasket
+        putCyl(std(0xd8d0ba, 0.62, 0.1), gu, gy, 0.545, r * 0.86, 0.025); // dial, recessed
+        putCyl(std(0x9a8f74, 0.7, 0.08), gu, gy - r * 0.34, 0.552, r * 0.62, 0.012); // dial foot shade
+        for (let i = 0; i <= 10; i++) {                                 // radial ticks
+          const a = Math.PI * (0.84 - i * 0.168), major = i % 5 === 0;
+          seg(i >= 9 ? std(0x8a3a30, 0.55, 0.2) : cavity,
+            gu + Math.cos(a) * r * (major ? 0.6 : 0.66), gy + Math.sin(a) * r * (major ? 0.6 : 0.66), 0.562,
+            gu + Math.cos(a) * r * 0.78, gy + Math.sin(a) * r * 0.78, 0.562, major ? 0.011 : 0.007);
         }
-        seg(std(0x8a3a30, 0.55, 0.2), gu, gy, 0.55,
-          gu + Math.cos(needle) * r * 0.72, gy + Math.sin(needle) * r * 0.72, 0.55, 0.012);
-        putCyl(cavity, gu, gy, 0.55, r * 0.16, 0.04);
-        putCyl(mats.glass, gu, gy, 0.565, r * 0.92, 0.012);
-        // Glass reflection streak + lower rim shadow: the dial is
-        // behind curved glass, not a printed white disc.
-        seg(wornMat, gu - r * 0.55, gy + r * 0.62, 0.578,
-          gu + r * 0.1, gy - r * 0.05, 0.578, r * 0.07);
-        seg(cavity, gu - r * 0.7, gy - r * 0.72, 0.56,
-          gu + r * 0.7, gy - r * 0.72, 0.56, r * 0.06);
+        for (let i = 0; i < 3; i++) {                                   // danger arc
+          const a = -0.28 + i * 0.24;
+          seg(std(0x8a3a30, 0.55, 0.2),
+            gu + Math.cos(a) * r * 0.8, gy + Math.sin(a) * r * 0.8, 0.56,
+            gu + Math.cos(a + 0.24) * r * 0.8, gy + Math.sin(a + 0.24) * r * 0.8, 0.56, 0.013);
+        }
+        seg(std(0x8a7f68, 0.7, 0.05), gu + r * 0.05, gy - r * 0.07, 0.558, // needle shadow
+          gu + Math.cos(needle) * r * 0.74 + r * 0.05, gy + Math.sin(needle) * r * 0.74 - r * 0.07, 0.558, 0.011);
+        seg(std(0x8a3a30, 0.55, 0.2), gu, gy, 0.575,
+          gu + Math.cos(needle) * r * 0.74, gy + Math.sin(needle) * r * 0.74, 0.575, 0.013); // needle
+        seg(cavity, gu, gy, 0.572,
+          gu - Math.cos(needle) * r * 0.3, gy - Math.sin(needle) * r * 0.3, 0.572, 0.02);   // counterweight
+        col.sphere(cavity, ...world(gu, gy, 0.578),
+          alongX ? [r * 0.17, r * 0.17, r * 0.12] : [r * 0.12, r * 0.17, r * 0.17], [0, 0, 0], false); // domed hub
+        col.sphere(mats.glass, ...world(gu, gy, 0.56),
+          alongX ? [r * 0.9, r * 0.9, r * 0.42] : [r * 0.42, r * 0.9, r * 0.9], [0, 0, 0], false); // convex glass
+        seg(wornMat, gu - r * 0.52, gy + r * 0.58, 0.63,
+          gu - r * 0.08, gy + r * 0.18, 0.66, r * 0.045);               // dome glint
+        seg(panelLight, gu - r * 0.3, gy + r * 0.72, 0.6,
+          gu + r * 0.18, gy + r * 0.42, 0.63, r * 0.022);               // rim glint
+        for (const sa of [0.5, 2.6, 4.7])                               // bezel screws
+          putCyl(panelLight, gu + Math.cos(sa) * r * 1.0, gy + Math.sin(sa) * r * 1.0, 0.568, r * 0.07, 0.018);
+        pipe(std(0x8a5a3c, 0.45, 0.7), [[gu, gy - r * 1.05, 0.5],
+          [gu, gy - r * 1.7, 0.48], [gu + r * 0.55, gy - r * 1.95, 0.46]], 0.016); // impulse pipe
+        putCylV(panelLight, gu, gy - r * 1.12, 0.5, 0.03, 0.045);       // union nut
       };
       gauge(0.08, 3.04, 0.21, 0.7 + variant * 0.45);
       gauge(0.52, 2.9, 0.125, 2.15 - variant * 0.4);
@@ -560,6 +625,11 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
         put(panelLight, cu, cy + hh / 2, 0.47, len, 0.022, 0.04);
         put(fieldMat, cu, cy - hh / 2, 0.47, len, 0.022, 0.04);
         put(std(0x646e6a, 0.52, 0.55), cu, cy, 0.482, len * 0.94, 0.028, 0.03);
+        // Rebuild 29 wired raceway: cable loom along the channel
+        // floor + occlusion shade under the head rail.
+        seg(cableMat, cu - len * 0.46, cy - hh * 0.3, 0.478, cu + len * 0.46, cy - hh * 0.3, 0.478, 0.02);
+        seg(std(0x8a5a3c, 0.45, 0.7), cu - len * 0.44, cy - hh * 0.14, 0.486, cu + len * 0.44, cy - hh * 0.14, 0.486, 0.012);
+        put(cavity, cu, cy + hh * 0.4, 0.466, len * 0.96, hh * 0.16, 0.012);
         for (const sx of [-1, 1])
           putBevel(fieldMat, cu + sx * len / 2, cy, 0.47, 0.045, hh, 0.055);
         const groups = [[3, 0.05], [2, 0.36], [4, 0.6], [1, 0.9]] as const;
@@ -572,6 +642,8 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
               len * 0.08, 0.03, 0.015);                                  // cover finger recess
             put(wornMat, cu - len / 2 + len * at + 0.09, cy + hh * 0.41, 0.5,
               len * 0.14, 0.018, 0.015);                                 // cover top arris
+            for (const cdx of [-0.09, 0.09])                             // cover screws
+              putCyl(panelLight, cu - len / 2 + len * at + 0.09 + cdx, cy + hh * 0.3, 0.505, 0.016, 0.014);
           } else if (knobs && gi === 1) {
             for (let i = 0; i < 2; i++) {                                // rotary selectors
               const ku = cu - len / 2 + len * at + i * 0.24;
@@ -584,6 +656,7 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
             for (let i = 0; i < count; i++) {
               const lu = cu - len / 2 + len * at + i * 0.1;
               const on = (i + gi + variant) % 3 !== 1;
+              seg(panelLight, lu - 0.035, cy, 0.5, lu + 0.035, cy, 0.5, 0.017); // pivot barrel
               put(std(0x22282a, 0.6, 0.3), lu, cy, 0.515, 0.048, hh * 0.66, 0.09,
                 on ? -0.34 : 0.34);                                      // toggle lever
               put(panelLight, lu, cy + (on ? hh * 0.36 : -hh * 0.36), 0.56,
@@ -602,13 +675,30 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
       // --- Louvre field, right column: framed opening, thick
       // continuous blades with shadow gaps (rebuild 26).
       put(cavity, 1.08, 2.24, 0.44, 0.8, 0.52, 0.05);
-      for (let i = 0; i < 4; i++)
-        put(i === 0 ? panelLight : std(0x646e6a, 0.55, 0.5), 1.08,
-          2.43 - i * 0.125, 0.485, 0.7, 0.09, 0.035, 0.85);
+      // Rebuild 29 deep vent well: six continuous blades with folded
+      // lip highlights and shadow gaps, a darker rear blade row
+      // offset half a pitch, mesh verticals behind, centre mullion,
+      // dust-darkening toward the foot, jamb screws.
+      for (const fx of [-0.24, 0, 0.24])
+        put(std(0x2c3632, 0.7, 0.3), 1.08 + fx, 2.24, 0.452, 0.014, 0.48, 0.012);
+      for (let i = 0; i < 6; i++) {
+        const by = 2.465 - i * 0.09;
+        put(std(0x1c2420, 0.8, 0.25), 1.08, by + 0.045, 0.462, 0.68, 0.055, 0.02, 0.85); // rear row
+        put(i === 0 ? panelLight : i > 3 ? std(0x4c5652, 0.62, 0.45) : std(0x646e6a, 0.55, 0.5),
+          1.08, by, 0.492, 0.7, 0.062, 0.03, 0.85);                                     // blade
+        put(wornMat, 1.08, by - 0.032, 0.512, 0.7, 0.014, 0.012, 0.2);                  // folded lip
+        put(cavity, 1.08, by - 0.052, 0.47, 0.7, 0.026, 0.012);                         // shadow gap
+      }
+      putBevel(fieldMat, 1.08, 2.24, 0.5, 0.035, 0.54, 0.045);                          // centre mullion
+      put(wornMat, 1.065, 2.24, 0.525, 0.01, 0.5, 0.01);
       put(panelLight, 1.08, 2.52, 0.47, 0.8, 0.03, 0.04);
       put(cavity, 1.08, 1.97, 0.47, 0.8, 0.04, 0.04);
-      for (const sx of [-1, 1])
+      putBevel(fieldMat, 1.08, 1.945, 0.5, 0.82, 0.035, 0.09);                          // drip tray
+      for (const sx of [-1, 1]) {
         putBevel(fieldMat, 1.08 + sx * 0.39, 2.24, 0.47, 0.05, 0.56, 0.055);
+        for (const sy of [2.05, 2.43])
+          putCyl(panelLight, 1.08 + sx * 0.39, sy, 0.505, 0.018, 0.016);                // jamb screws
+      }
       // --- Filter vessel (rebuild 26): a pressure canister that
       // reads as a tank at hero distance — proud of the door on
       // bracket arms, domed caps, lighter steel with a worn
@@ -1236,6 +1326,17 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
       col.box(mats.metal, signX + sx * (signW / 2 + 0.02), signY, signZ - 0.03, 0.09, 1.06, 0.12, [0, 0, 0], false);
       col.box(mats.metal, signX + sx * (signW / 2 - 0.18), signY, signZ - 0.07, 0.07, 0.07, 0.04, [0, 0, 0], false);
     }
+    // Rebuild 29: hood shade + rail bolts + side returns so the
+    // chapter plate is a sign cabinet in depth; plate position and
+    // lettering area are byte-identical (whole-frame guarantee).
+    col.box(mats.metal, signX, signY + 0.58, signZ - 0.06, signW + 0.14, 0.04, 0.22, [0.32, 0, 0], false);
+    col.box(signBack, signX, signY - 0.57, signZ - 0.02, signW + 0.1, 0.035, 0.12, [0, 0, 0], false);
+    for (const sx of [-1, 1]) {
+      col.box(signBack, signX + sx * (signW / 2 + 0.05), signY, signZ + 0.04, 0.05, 0.98, 0.2, [0, 0, 0], false);
+      for (const sy of [-1, 1])
+        col.cyl(mats.metal, signX + sx * (signW / 2 - 0.18), signY + sy * 0.52, signZ - 0.1,
+          0.03, 0.03, [Math.PI / 2, 0, 0], false);
+    }
     col.add(UNIT_PLANE, chapterSignMat,
       mat4(signX, signY, signZ - 0.07, [0, Math.PI, 0], [signW - 0.16, 0.86, 1]), false);
   }
@@ -1556,9 +1657,13 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
     const leaf = side < 0 ? elevatorDoorL : elevatorDoorR;
     const dark = chapter === 6 ? 0x202830 : 0x39454f; // mullions near-black cold vs dawn glazing
     const parts: { geo: THREE.BufferGeometry; matrix: THREE.Matrix4; color: number }[] = [];
-    const part = (x: number, y: number, sx: number, sy: number, color = dark, rz = 0) =>
+    // Rebuild 29: part() takes a depth step so mullions layer like
+    // real glazing bars - gasket recessed, body mid, worn cap proud
+    // toward the room (front is -z in leaf space).
+    const part = (x: number, y: number, sx: number, sy: number, color = dark, rz = 0,
+      zOff = -0.1, thick = 0.04) =>
       parts.push({ geo: UNIT_BOX, color,
-        matrix: mat4(x / 1.84, y / 4.5, -0.1 / 0.16, [0, 0, rz], [sx / 1.84, sy / 4.5, 0.04 / 0.16]) });
+        matrix: mat4(x / 1.84, y / 4.5, zOff / 0.16, [0, 0, rz], [sx / 1.84, sy / 4.5, thick / 0.16]) });
     if (chapter !== 6) {
       part(-side * 0.08, 0.35, 1.28, 2.5);
       part(-side * 0.08, 0.35, 1.08, 2.3, chapter === 6 ? 0x60584c : 0x46545f);
@@ -1577,22 +1682,55 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
       // reveal step and one transom rail — no diagonal brace
       // sticks (toy scaffolding, audit). Depth comes from the
       // frame steps and the layered vista behind the glass.
-      part(0, 0.25, 0.09, 3.3);
-      part(0, 1.35, 1.34, 0.09);
-      part(0, -0.85, 1.34, 0.09);
-      part(-0.67, 0.25, 0.09, 3.3);
-      part(0.67, 0.25, 0.09, 3.3);
-      part(0, 0.25, 0.045, 3.3, 0x46545f);
-      part(-0.6, 0.25, 0.035, 3.14, 0x46545f);
-      part(0.6, 0.25, 0.035, 3.14, 0x46545f);
-      part(0, 1.28, 1.2, 0.035, 0x46545f);
-      part(0, -0.78, 1.2, 0.035, 0x46545f);
-      part(0, 1.95, 1.5, 0.08);
+      // Stepped glazing bars: rubber gasket behind the vista,
+      // steel body, worn front cap - three depths per bar.
+      for (const [bx, by, bsx, bsy] of [
+        [0, 0.25, 0.09, 3.3], [0, 1.35, 1.34, 0.09], [0, -0.85, 1.34, 0.09],
+        [-0.67, 0.25, 0.09, 3.3], [0.67, 0.25, 0.09, 3.3],
+      ] as const) {
+        part(bx, by, bsx + 0.05, bsy + 0.05, 0x141a1c, 0, -0.055, 0.03);  // gasket
+        part(bx, by, bsx, bsy, dark, 0, -0.1, 0.07);                      // body
+        part(bx, by, bsx * 0.55, bsy === 3.3 ? 3.3 : bsy * 0.55, 0x8a9aa6, 0, -0.145, 0.03); // worn cap
+      }
+      part(0, 0.25, 0.045, 3.3, 0x46545f, 0, -0.12, 0.05);
+      part(-0.6, 0.25, 0.035, 3.14, 0x46545f, 0, -0.12, 0.05);
+      part(0.6, 0.25, 0.035, 3.14, 0x46545f, 0, -0.12, 0.05);
+      part(0, 1.28, 1.2, 0.035, 0x46545f, 0, -0.12, 0.05);
+      part(0, -0.78, 1.2, 0.035, 0x46545f, 0, -0.12, 0.05);
+      part(0, 1.95, 1.5, 0.08, dark, 0, -0.11, 0.06);
+      part(0, 1.95, 1.5, 0.03, 0x8a9aa6, 0, -0.15, 0.025);
+      // Glazing bolts at bar crossings, worn bright.
+      for (const bx of [-0.67, 0, 0.67]) for (const by of [-0.85, 1.35])
+        part(bx, by, 0.055, 0.055, 0xb4c0c8, 0.78, -0.155, 0.025);
     }
     const detailMesh = new THREE.Mesh(mergeParts(parts),
       new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0.45 }));
     detailMesh.castShadow = false; detailMesh.receiveShadow = true;
     leaf.add(detailMesh);
+    if (chapter === 6) {
+      // Rebuild 29 door-glass sandwich: one transparent merged
+      // layer riding the leaf in FRONT of the dawn vista - cool
+      // diagonal reflections, warm bounce at the foot, frost band,
+      // mullion cast-shadows offset into the pane. Vertex colours
+      // carry pale/dark in a single draw per leaf.
+      const gp: { geo: THREE.BufferGeometry; matrix: THREE.Matrix4; color: number }[] = [];
+      const gpart = (x: number, y: number, sx: number, sy: number, color: number, rz = 0) =>
+        gp.push({ geo: UNIT_PLANE, color,
+          matrix: mat4(x / 1.84, y / 4.5, -0.165 / 0.16, [0, Math.PI, rz], [sx / 1.84, sy / 4.5, 1]) });
+      gpart(-0.3, 0.55, 0.34, 2.9, 0xbcd8e0, 0.42);          // broad cool reflection
+      gpart(0.28, 0.2, 0.16, 2.5, 0xd8ecf2, 0.42);           // bright edge streak
+      gpart(0.05, -0.55, 1.15, 0.85, 0xffb060);               // warm dawn bounce
+      gpart(0, -1.28, 1.3, 0.42, 0xd8e4e8);                   // frost foot
+      gpart(-0.56, 0.25, 0.09, 3.2, 0x0a0e10);                // mullion shadows
+      gpart(0.11, 0.25, 0.09, 3.2, 0x0a0e10);
+      gpart(0, 1.22, 1.3, 0.09, 0x0a0e10);                    // rail shadow
+      gpart(-0.48, -0.2, 0.05, 1.7, 0xe8f2f4);                // condensation drip
+      const glassLayer = new THREE.Mesh(mergeParts(gp),
+        new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true,
+          opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+      glassLayer.castShadow = false; glassLayer.receiveShadow = false;
+      leaf.add(glassLayer);
+    }
     const strip = box(glowMat(accent, 0.32), -side * 0.87 / 1.84, 0, -0.1 / 0.16,
       0.05 / 1.84, 4.3 / 4.5, 0.04 / 0.16);
     strip.castShadow = false;
@@ -1627,6 +1765,17 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
       col.localBox(mats.metal, base, sx * (w / 2 + 0.1), 0, 0.02, 0.07, h + 0.2, 0.12, [0, 0, 0], false);
     col.add(UNIT_PLANE, mat,
       base.clone().multiply(mat4(0, 0, -0.005, [0, Math.PI, 0], [w, h, 1])), false);
+    // Rebuild 29 plate depth: folded side returns, sloped top hood
+    // with shade line, bottom shadow gap and corner bolts seated on
+    // the rails (never over the lettering) - a built sign cabinet.
+    for (const sx of [-1, 1]) {
+      col.localBox(signBack, base, sx * (w / 2 + 0.13), 0, 0.1, 0.05, h + pad, 0.22, [0, 0, 0], false);
+      for (const sy of [-1, 1])
+        col.local(UNIT_CYL, mats.metal, base, sx * (w / 2 + 0.1), sy * (h / 2 + rail),
+          -0.05, [Math.PI / 2, 0, 0], [0.028, 0.03, 0.028], false);
+    }
+    col.localBox(mats.metal, base, 0, h / 2 + rail + 0.045, -0.02, w + 0.3, 0.035, 0.2, [0.32, 0, 0], false);
+    col.localBox(signBack, base, 0, -h / 2 - rail - 0.035, 0.03, w + 0.2, 0.03, 0.1, [0, 0, 0], false);
   };
   if (chapter === 6) {
     // Gate signage hanging in front of the arch crown (rebuild 12):
@@ -1778,6 +1927,27 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
       { geo: UNIT_CYL, matrix: mat4(sgn * 0.52, 0.56, 0, [Math.PI / 2, 0, 0], [0.06, 0.16, 0.06]), color: bronzeTone },
     ); // rebuild22: no clamp pads closing over the heart
   }
+  if (big) {
+    // Rebuild 29 mature relic hardware: engraved bronze band with
+    // index teeth around the cup, three claw pads gripping low on
+    // the heart, a tilted orbit ring on bearing posts and a cable
+    // loom down the spine - containment machinery, not a toy stand.
+    frameParts.push(
+      { geo: UNIT_TORUS, matrix: mat4(0, 0.46, 0, [Math.PI / 2, 0, 0], [0.33, 0.33, 2.6]), color: bronzeTone },
+      { geo: UNIT_TORUS, matrix: mat4(0, 0.82, 0, [1.15, 0.4, 0.25], [0.44, 0.44, 1.1]), color: frameTone },
+      { geo: UNIT_CYL, matrix: mat4(0.4, 0.62, -0.14, [0.3, 0, -0.5], [0.028, 0.42, 0.028]), color: bronzeTone },
+      { geo: UNIT_CYL, matrix: mat4(-0.4, 0.62, 0.14, [-0.3, 0, 0.5], [0.028, 0.42, 0.028]), color: bronzeTone },
+      { geo: UNIT_CYL, matrix: mat4(0.16, 0.5, 0.44, [0.14, 0, 0], [0.024, 0.8, 0.024]), color: 0x22282a },
+    );
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      frameParts.push({ geo: UNIT_BOX, color: i % 3 ? bronzeTone : frameTone,
+        matrix: mat4(Math.cos(a) * 0.34, 0.46, Math.sin(a) * 0.34, [0, -a, 0], [0.035, 0.07, 0.02]) });
+    }
+    for (const a of [0.5, 2.6, 4.7])
+      frameParts.push({ geo: UNIT_BOX, color: bronzeTone,
+        matrix: mat4(Math.cos(a) * 0.2, 0.6, Math.sin(a) * 0.2, [0.4, -a, 0], [0.09, 0.16, 0.05]) });
+  }
   const relic = new THREE.Mesh(mergeParts(frameParts),
     new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.6, flatShading: true }));
   relic.castShadow = true; relic.receiveShadow = true;
@@ -1792,6 +1962,25 @@ export function buildWorld(chapter: number, quality = 'high'): BuiltWorld {
   heart.position.set(0, 0.82, 0);
   heart.castShadow = true;
   holo.add(heart);
+  if (big) {
+    // Inner core shard visible through the fissure line + two
+    // satellite fragments parked in the orbit ring (rebuild 29).
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0),
+      new THREE.MeshStandardMaterial({ color: 0xdca468, roughness: 0.3,
+        metalness: 0.4, flatShading: true, emissive: 0xe8a858, emissiveIntensity: 0.55 }));
+    core.scale.set(0.7, 1.5, 0.7); core.position.set(0, 0.82, -0.1);
+    holo.add(core);
+    animated.push({ obj: core, kind: 'bob', phase: 1.4, baseY: 0.82 });
+    for (const [sx, sy, sz] of [[0.42, 0.98, -0.12], [-0.38, 0.66, 0.16]] as const) {
+      const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0),
+        new THREE.MeshStandardMaterial({ color: 0x6e5638, roughness: 0.42,
+          metalness: 0.6, flatShading: true, emissive: 0xe8a858, emissiveIntensity: 0.3 }));
+      shard.scale.set(0.75, 1.6, 0.75); shard.position.set(sx, sy, sz);
+      shard.rotation.set(0.4, sx * 2, 0.3);
+      holo.add(shard);
+      animated.push({ obj: shard, kind: 'bob', phase: sx * 3, baseY: sy });
+    }
+  }
   animated.push({ obj: heart, kind: 'bob', phase: 0.6, baseY: 0.82 });
   const fissure = box(glowMat(big ? 0xdca468 : accent, big ? 0.4 : 0.46),
     0, 0.82, -0.17, 0.04, 0.52, 0.03);

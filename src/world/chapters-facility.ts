@@ -1783,6 +1783,21 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
   const sunColumn = mesh(UNIT_PLANE, softGlowMat(0xffa040, 0.17), 1.35, 2.1, 10.95, 0.95, 4.3, 1);
   sunColumn.rotation.y = Math.PI; sunColumn.castShadow = false; sunColumn.receiveShadow = false;
   g.add(sunColumn);
+  // Rebuild 29 extra parallax depths: a mid city row (z 10.9)
+  // between the hazy far row and the near silhouettes, with lit
+  // windows and setback crowns, so sideways movement shears four
+  // skyline layers against each other instead of two.
+  for (const [tx, th, tw] of [
+    [-6.55, 1.45, 0.62], [-5.15, 1.85, 0.5], [-3.8, 1.25, 0.58], [-2.45, 1.6, 0.46],
+    [2.5, 1.35, 0.52], [3.85, 1.75, 0.48], [5.25, 1.2, 0.6], [6.6, 1.65, 0.54],
+  ] as const) {
+    col.add(taperedBoxGeo(tw * 0.8, tw, th, 0.32), skylineMid, mat4(tx, th / 2, 10.9), false);
+    col.box(skylineMid, tx, th + 0.07, 10.9, tw * 0.72, 0.14, 0.12, ZERO, false);
+    for (let wy = 0.35; wy < th - 0.15; wy += 0.34)
+      if ((Math.round(tx * 10) + Math.round(wy * 10)) % 3 !== 1)
+        col.box(glowMat(0xdca468, 0.34), tx + ((Math.round(wy * 7) % 2) - 0.5) * tw * 0.4,
+          wy, 10.86, 0.07, 0.1, 0.03, ZERO, false);
+  }
   // Near rooftop furniture at the frame edges (darkest, lowest):
   // water towers, a construction crane, parapet blocks.
   for (const side of [-1, 1]) {
@@ -1944,6 +1959,21 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
       for (const mx of [2.58, 4.14, 5.7])
         col.add(boltGeo(0.03), wornLight, mat4(side * mx, y, 10.4, [0, Math.PI, 0]), false);
     }
+    // Rebuild 29 near exterior layer: dark pine silhouettes just
+    // outside the glass (z 10.72, between rear pane and skyline)
+    // at the bay edges, condensation drips and frost creeping from
+    // the lower corners - glass, trees and skyline separate.
+    for (const [tx, th] of [[3.0, 1.5], [3.45, 1.05], [5.35, 1.35], [5.75, 0.95]] as const) {
+      col.cyl(silNear, side * tx, th * 0.22, 10.72, 0.03, th * 0.44, ZERO, false);
+      col.cone(silNear, side * tx, th * 0.62, 10.72, th * 0.2, th * 0.85, ZERO, false);
+      col.cone(silNear, side * tx, th * 0.92, 10.72, th * 0.13, th * 0.6, ZERO, false);
+    }
+    for (const [dx, dy, dl] of [[3.3, 3.4, 1.6], [4.6, 2.9, 1.2], [5.5, 3.8, 1.9]] as const)
+      col.plane(frostMat, side * dx, dy, 10.485, 0.045, dl, ZERO, false); // condensation drip
+    col.plane(frostMat, side * 2.75, 0.85, 10.485, 0.55, 1.15, ZERO, false); // frost corner
+    col.plane(frostMat, side * 5.55, 4.85, 10.485, 0.7, 0.6, ZERO, false);
+    // brace cast-shadow into the pane, offset from the front chord
+    col.plane(glassShadow, side * 4.02, 2.3, 10.52, 0.13, 3.5, [0, 0, side * 0.72], false);
     // paired diagonal braces at two depths (front + rear chord)
     col.box(steelDark, side * 4.14, 2.3, 10.6, 0.08, 3.6, 0.1, [0, 0, side * 0.72], false);
     col.box(steelDark, side * 4.14, 3.6, 10.6, 0.07, 2.9, 0.09, [0, 0, -side * 0.85], false);
@@ -2174,6 +2204,19 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
     col.sphere(wornLight, haunch[0], haunch[1], haunch[2], [0.09, 0.09, 0.09], ZERO, false);
     col.bevelBox(steelDark, side * 4.55, 4.5, 9.92, 0.24, 0.62, 0.18, ZERO, false);
   }
+  // Rebuild 29 arch structure: second pair of tie rods from the
+  // pylon capitals to lower haunch points with turnbuckles, and
+  // warm wash strips tucked under the soffit reveal so the tunnel
+  // of rings grades dark-to-amber instead of one flat band.
+  for (const side of [-1, 1]) {
+    col.segment(steelDark, [side * 4.62, 3.9, 9.95], [side * 3.55, 4.62, 9.95], 0.026, false);
+    col.cyl(bronzeDark, side * 4.08, 4.27, 9.95, 0.055, 0.26, [0, 0, side * 0.98], false);
+    col.sphere(wornLight, side * 3.55, 4.62, 9.95, [0.065, 0.065, 0.065], ZERO, false);
+    col.bevelBox(steelDark, side * 4.62, 3.82, 9.95, 0.2, 0.42, 0.16, ZERO, false);
+  }
+  for (const a of [0.55, 1.05, 2.09, 2.59])
+    col.box(glowDim, Math.cos(a) * 3.95, 1.35 + Math.sin(a) * 3.95, 10.3,
+      0.05, 0.34, 0.04, [0, 0, a - Math.PI / 2], false);
   // Impost blocks where the arch springs from the pylons + keystone
   // service inset centred on the crown (behind the sign stack).
   for (const side of [-1, 1]) {
@@ -2387,6 +2430,22 @@ export function buildFreedomSet(mats: MaterialSet, accent: number, quality: stri
   col.add(torusGeo(0.52, 0.026, Math.PI * 0.62), steel,
     mat4(heartC[0], heartC[1] - 0.06, 7, [0.25, 0.5, 2.35]), false);
   col.sphere(bronze, heartC[0] - 0.5, 1.86, 7.18, [0.055, 0.055, 0.055], ZERO, false);
+  // Rebuild 29 cradle finish: three claw pads closing low around
+  // the heart, index teeth on the cradle ring, hydraulic lines
+  // from both support arms down to the corner actuators.
+  for (const a of [0.6, 2.7, 4.8]) {
+    col.segment(bronze, [heartC[0] + Math.cos(a) * 0.38, 1.36, 7 + Math.sin(a) * 0.38],
+      [heartC[0] + Math.cos(a) * 0.2, 1.52, 7 + Math.sin(a) * 0.2], 0.03, false);
+    col.box(wornLight, heartC[0] + Math.cos(a) * 0.18, 1.55, 7 + Math.sin(a) * 0.18,
+      0.09, 0.05, 0.12, [0, -a, 0.35], false);
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2 + 0.15;
+    col.box(i % 3 ? bronzeDark : steel, heartC[0] + Math.cos(a) * 0.4, 1.29,
+      7 + Math.sin(a) * 0.4, 0.045, 0.05, 0.045, [0, -a, 0], false);
+  }
+  col.conduit(steelDark, [[-0.88, 1.34, 7.12], [-0.95, 0.9, 7.3], [-0.82, 0.55, 7.72]], 0.024, false);
+  col.conduit(bronzeDark, [[0.06, 1.4, 7.1], [0.42, 1.05, 7.32], [0.72, 0.82, 7.6]], 0.02, false);
   // West mast: tapered iron column, bearing housing + arm to the
   // gimbal, ratchet pawl, cable down to the floor conduit.
   col.bevelBox(steelDark, -0.84, 0.13, 7, 0.34, 0.26, 0.56, ZERO, false);

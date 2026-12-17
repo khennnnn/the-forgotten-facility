@@ -639,6 +639,16 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   // clearance radius are unchanged; heart scales up to fill gaps.
   // Medium 164 -> 110. Low cluster is byte-identical (10 flat cards
   // + 5x3 heart = 60 tris, same sizes).
+  // Rebuild 29 (Eden audit, kho 50): floor/path order, FLORA
+  // billboard and canopy/light contrast. Telemetry becomes a
+  // recessed triptych in a deep planted housing (merged UV-subrect
+  // panes, same single screen draw); path plates gain flush
+  // drainage grates, alternating tread pads, wet edges and joint
+  // grooves; carpets gain stone edging/fringe and three non-Low
+  // void carpets; planting vetoes widen (path/console/trunk);
+  // lobes/cluster values go more eccentric/contrasty and god-rays
+  // soften into leaf-broken shafts. Layout, colliders, puzzle,
+  // API and Abyss unchanged; all detail rides existing collectors.
   const leafClusterGeo = ((): THREE.BufferGeometry => {
     const lr = makeRng(0x24EDE);
     // Atlas rects [u0, v0, u1, v1] (leaf-spray.webp, flipY UVs):
@@ -653,7 +663,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       const uv = heart.attributes.uv; const col = heart.attributes.color;
       for (let i = 0; i < uv.count; i++) {
         uv.setXY(i, 0.78, 0.34);
-        col.setXYZ(i, col.getX(i) * 0.34, col.getY(i) * 0.42, col.getZ(i) * 0.32);
+        col.setXYZ(i, col.getX(i) * 0.27, col.getY(i) * 0.34, col.getZ(i) * 0.26);
       }
     }
     const parts: Array<{ geo: THREE.BufferGeometry; m: THREE.Matrix4 }> = [{
@@ -730,8 +740,8 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       const wid = (kind < 2 ? len * rr(lr, 0.66, 0.8)
         : kind === 2 ? len * rr(lr, 1.05, 1.24) : len * rr(lr, 0.54, 0.66))
         * (low ? 1 : 1.18 / 1.22);
-      const val = Math.max(0.52, Math.min(1.55,
-        0.84 + dir.y * 0.3 + (shell - 0.4) * 0.66 + rr(lr, -0.13, 0.13)));
+      const val = Math.max(0.42, Math.min(1.68,
+        0.8 + dir.y * 0.38 + (shell - 0.4) * 0.85 + rr(lr, -0.15, 0.15)));
       const m = new THREE.Matrix4().makeBasis(
         side.multiplyScalar(wid), face.multiplyScalar(len), sweep.multiplyScalar(len));
       // Anchor the card base inside the heart so sprays grow out of
@@ -746,53 +756,88 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     }
     return mergeGeos(parts);
   })();
-  // Side-wing console screen: dark botanical telemetry, scrolled live.
+  // Botanical telemetry canvas, laid out as a triptych so the
+  // decorative bank can show three recessed panes (chart / FLORA /
+  // gauge) from UV sub-rects of one texture, and the side wing a
+  // portrait crop of the centre. Baked inner borders + a diagonal
+  // glass band keep it seated in its housing, never a poster.
   const screenTex = ((): THREE.Texture => {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 192;
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 576;
     const x = c.getContext('2d')!;
-    x.fillStyle = '#123128'; x.fillRect(0, 0, 256, 192);
-    x.strokeStyle = 'rgba(140,220,165,.3)'; x.lineWidth = 1;
-    for (let gx = 0; gx <= 256; gx += 32) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, 192); x.stroke(); }
-    for (let gy = 0; gy <= 192; gy += 32) { x.beginPath(); x.moveTo(0, gy); x.lineTo(256, gy); x.stroke(); }
-    x.strokeStyle = '#7fae8c'; x.lineWidth = 2.4; x.beginPath();
-    for (let i = 0; i <= 48; i++) {
-      const px = 12 + i * 4.8;
-      const py = 118 - Math.sin(i * 0.42) * 30 - Math.sin(i * 0.13) * 22;
-      if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    const bg = x.createLinearGradient(0, 0, 0, 576);
+    bg.addColorStop(0, '#17382a'); bg.addColorStop(0.55, '#102a20'); bg.addColorStop(1, '#0b2018');
+    x.fillStyle = bg; x.fillRect(0, 0, 1024, 576);
+    x.strokeStyle = 'rgba(140,220,165,.13)'; x.lineWidth = 1;
+    for (let gx = 0; gx <= 1024; gx += 64) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, 576); x.stroke(); }
+    for (let gy = 0; gy <= 576; gy += 64) { x.beginPath(); x.moveTo(0, gy); x.lineTo(1024, gy); x.stroke(); }
+    const chart = (ox: number, oy: number, w: number, seed: number): void => {
+      x.strokeStyle = '#86c493'; x.lineWidth = 5; x.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const px = ox + (i / 48) * w;
+        const py = oy - Math.sin(i * 0.42 + seed) * 52 - Math.sin(i * 0.13 + seed * 2) * 38;
+        if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+      }
+      x.stroke();
+      x.strokeStyle = '#c8a86e'; x.lineWidth = 3.4; x.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const px = ox + (i / 48) * w;
+        const py = oy + 44 - Math.cos(i * 0.3 + seed) * 28 - i * 0.9;
+        if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+      }
+      x.stroke();
+    };
+    const bars = (ox: number, oy: number, n: number, seed: number): void => {
+      for (let i = 0; i < n; i++) {
+        const h = 22 + ((i * 53 + seed * 29) % 74);
+        x.fillStyle = i % 2 ? 'rgba(143,212,154,.8)' : 'rgba(216,184,120,.8)';
+        x.fillRect(ox + i * 46, oy - h, 30, h);
+      }
+    };
+    // Left pane: canopy chart.
+    x.fillStyle = '#cfe8c2'; x.font = '700 34px monospace';
+    x.fillText('CANOPY', 36, 62);
+    x.font = '700 27px monospace'; x.fillStyle = 'rgba(159,216,168,.92)';
+    x.fillText('LUX 12.4k', 36, 106);
+    chart(36, 300, 292, 0.7);
+    bars(36, 520, 6, 3);
+    // Centre pane: FLORA identity + sequence state (the readable core).
+    x.fillStyle = '#eef6da'; x.font = '700 40px monospace';
+    x.fillText('EDEN', 392, 78);
+    x.fillText('// FLORA', 392, 126);
+    x.font = '700 30px monospace'; x.fillStyle = 'rgba(226,242,210,.95)';
+    x.fillText('HUM 81%', 392, 190);
+    x.fillText('SEQ READY', 392, 236);
+    x.strokeStyle = '#9fd8a8'; x.lineWidth = 5;
+    x.beginPath(); x.moveTo(468, 392);
+    x.quadraticCurveTo(452, 292, 548, 256);
+    x.quadraticCurveTo(566, 364, 468, 392); x.stroke();
+    x.beginPath(); x.moveTo(468, 392); x.quadraticCurveTo(506, 330, 540, 268); x.stroke();
+    bars(392, 530, 5, 7);
+    // Right pane: soil gauge + gas rows.
+    x.strokeStyle = '#d8b878'; x.lineWidth = 13;
+    x.beginPath(); x.arc(812, 150, 76, -0.6, 3.9); x.stroke();
+    x.strokeStyle = 'rgba(216,184,120,.32)'; x.lineWidth = 6;
+    x.beginPath(); x.arc(812, 150, 76, 3.9, 5.7); x.stroke();
+    x.fillStyle = '#f0e6c8'; x.font = '700 46px monospace';
+    x.fillText('81%', 762, 166);
+    x.font = '700 29px monospace'; x.fillStyle = 'rgba(226,242,210,.94)';
+    x.fillText('SOIL 64%', 692, 300);
+    x.fillText('CO2  812', 692, 350);
+    x.fillText('FLOW OK', 692, 400);
+    chart(692, 492, 292, 2.9);
+    // Per-pane inner shadow borders (match the UV sub-rects below).
+    x.strokeStyle = 'rgba(4,14,10,.85)'; x.lineWidth = 14;
+    for (const [bx, bw] of [[8, 352], [376, 272], [664, 352]] as Array<[number, number]>) {
+      x.strokeRect(bx, 8, bw, 560);
     }
-    x.stroke();
-    x.strokeStyle = '#bfa06e'; x.lineWidth = 1.6; x.beginPath();
-    for (let i = 0; i <= 48; i++) {
-      const px = 12 + i * 4.8;
-      const py = 140 - Math.cos(i * 0.3) * 16 - i * 0.5;
-      if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
-    }
-    x.stroke();
-    for (let i = 0; i < 7; i++) {
-      x.fillStyle = i % 2 ? 'rgba(143,212,154,.75)' : 'rgba(216,184,120,.75)';
-      x.fillRect(16 + i * 34, 168 - (10 + ((i * 29) % 34)), 18, 10 + ((i * 29) % 34));
-    }
-    // Ring gauge + leaf glyph so the screen reads live at range.
-    x.strokeStyle = '#d8b878'; x.lineWidth = 5;
-    x.beginPath(); x.arc(216, 44, 24, -0.6, 3.9); x.stroke();
-    x.strokeStyle = 'rgba(216,184,120,.35)'; x.lineWidth = 2;
-    x.beginPath(); x.arc(216, 44, 24, 3.9, 5.7); x.stroke();
-    x.fillStyle = '#e8f4d8'; x.font = '700 15px monospace';
-    x.fillText('81%', 202, 50);
-    x.strokeStyle = '#9fd8a8'; x.lineWidth = 2.4;
-    x.beginPath(); x.moveTo(150, 66);
-    x.quadraticCurveTo(146, 30, 176, 16);
-    x.quadraticCurveTo(180, 52, 150, 66); x.stroke();
-    x.beginPath(); x.moveTo(150, 66); x.quadraticCurveTo(162, 44, 174, 20); x.stroke();
-    x.fillStyle = '#e2f2d2'; x.font = '700 19px monospace';
-    x.fillText('EDEN // FLORA', 14, 30);
-    x.font = '700 13px monospace'; x.fillStyle = 'rgba(226,242,210,.92)';
-    x.fillText('HUM 81%  LUX 12.4k', 14, 52);
-    x.fillStyle = 'rgba(159,216,168,.9)';
-    x.fillText('SEQ READY', 14, 72);
+    // Diagonal glass sheen baked across the whole bank.
+    const sheen = x.createLinearGradient(0, 576, 1024, 0);
+    sheen.addColorStop(0.32, 'rgba(220,240,210,0)');
+    sheen.addColorStop(0.47, 'rgba(220,240,210,.10)');
+    sheen.addColorStop(0.58, 'rgba(220,240,210,0)');
+    x.fillStyle = sheen; x.fillRect(0, 0, 1024, 576);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   })();
 
@@ -824,7 +869,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     // shadow side only.
     map: leafTexture(), alphaTest: 0.45, vertexColors: true,
     side: THREE.DoubleSide, roughness: 0.92, metalness: 0, color: 0xf0f4d4,
-    emissive: 0x243c12, emissiveIntensity: 0.11,
+    emissive: 0x1e3410, emissiveIntensity: 0.08,
   }), 0.035);
   const soilTex = soilTexture();
   // Wet soil/moss discs: damp sheen, clear-edged beds only.
@@ -860,7 +905,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   const fernTex = fernTexture();
   const fernMat = windify(new THREE.MeshStandardMaterial({
     map: fernTex, alphaTest: 0.38, roughness: 0.96, side: THREE.DoubleSide,
-    emissive: 0x24401a, emissiveIntensity: 0.13,
+    emissive: 0x1e3816, emissiveIntensity: 0.1,
   }), 0.03);
   // Rebuild 23: CC0 Poly Haven PBR (eden-assets.ts) swaps over the
   // procedural maps above once loaded — bark, forest-floor soil,
@@ -961,7 +1006,17 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   const berries = new Collector();
   const foam = new Collector();
   const glowStrip = new Collector();
-  const consoleScreen = new Collector();
+  // Screen panes merge into ONE mesh (same draw as the old instanced
+  // plane) so each pane can crop its own region of the triptych.
+  const screenGeos: Array<{ geo: THREE.BufferGeometry; m: THREE.Matrix4 }> = [];
+  const pushScreen = (m: THREE.Matrix4, u0: number, u1: number): void => {
+    const g = new THREE.PlaneGeometry(1, 1);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), 0.03 + uv.getY(i) * 0.94);
+    }
+    screenGeos.push({ geo: g, m });
+  };
   const puzzleCentre = new Collector();
   if (low) {
     // Low LOD density: foliage/scatter collectors thin out; stone,
@@ -1343,7 +1398,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   // Eden interactable consoles (positions mirror game/content; the seed
   // pedestal and elevator keep their own dressing). Puzzle flora carry
   // their sequence colour index into PUZZLE_COLORS.
-  const PUZZLE_COLORS = [0x8e2f2a, 0x335f86, 0xb47a28, 0x5f4a7d, 0xd9c9a3, 0x7d3550, 0x2f6f5e];
+  const PUZZLE_COLORS = [0xa8382c, 0x38699c, 0xc78c2c, 0x6d548f, 0xe8d8ae, 0x8f3d5c, 0x35806c];
   // Same sequence hues at seam brightness: a muted echo, never neon.
   const PUZZLE_DIM = [0xa05042, 0x4e6e8c, 0xb88648, 0x6e5e86, 0xbcae8c, 0x8c4c62, 0x4c7e6a];
   interface ConsoleSpot { x: number; z: number; puzzle?: number; bedDx?: number; bedDz?: number }
@@ -1387,8 +1442,9 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   });
   const plantable = (s: Spot): boolean => {
     if (!inBed(s)) return false;
-    for (const c of consoleSpots) if (Math.hypot(s.x - c.x, s.z - c.z) < 0.62) return false;
-    for (const t of treeSpots) if (Math.hypot(s.x - t.x, s.z - t.z) < 0.66 * t.s) return false;
+    for (const c of consoleSpots) if (Math.hypot(s.x - c.x, s.z - c.z) < 0.82) return false;
+    for (const t of treeSpots) if (Math.hypot(s.x - t.x, s.z - t.z) < 0.84 * t.s) return false;
+    if (nearPath(s.x, s.z, 0.98)) return false; // fronds never spear the lane
     if (Math.abs(s.x) < 0.55 && s.z < 3.6) return false;              // root partition core
     if (Math.hypot((s.x - pondX) / 3.95, (s.z - pondZ) / 2.5) < 1) return false; // pond water
     if (s.z > 4 && Math.abs(s.x) < 2.6) return false;                 // door -> elevator lane
@@ -1595,10 +1651,20 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
           V3(cx + flip * w * 0.34, y1 - 0.55, zFrame + face * 0.1), 0.024));
         buds.push(m4(cx + flip * w * 0.26, y0 + h * 0.42, zFrame + face * 0.16,
           Math.PI / 2, 0, 0, 0.09, 0.09, 0.09), 0x8a6a42); // valve wheel boss
-        frame.box(cx + flip * w * 0.26, cy + h * 0.16, zFrame + face * 0.06,
-          0.66, 0.5, 0.07, 0x3e4c44);
-        consoleScreen.push(m4(cx + flip * w * 0.26, cy + h * 0.16,
-          zFrame + face * 0.105, 0, face < 0 ? Math.PI : 0, 0, 0.56, 0.41, 1));
+        // Recessed telemetry in a deep housing (rebuild 29):
+        // cabinet, tilted pane cropping FLORA+gauge, bezel, hood.
+        frame.box(cx + flip * w * 0.26, cy + h * 0.16, zFrame + face * 0.05,
+          0.7, 0.54, 0.16, 0x2f3a34);
+        frame.box(cx + flip * w * 0.26, cy + h * 0.16, zFrame + face * 0.115,
+          0.62, 0.46, 0.04, 0x16211b);
+        pushScreen(m4(cx + flip * w * 0.26, cy + h * 0.16,
+          zFrame + face * 0.14, face * -0.05, face < 0 ? Math.PI : 0, 0, 0.56, 0.41, 1), 0.3, 0.98);
+        frame.box(cx + flip * w * 0.26, cy + h * 0.16 + 0.29, zFrame + face * 0.15,
+          0.74, 0.06, 0.2, 0x46544c, 0, face * 0.4);
+        frame.box(cx + flip * w * 0.26, cy + h * 0.16 - 0.28, zFrame + face * 0.14,
+          0.72, 0.05, 0.16, 0x3e4c44, 0, face * -0.18);
+        sheenGeos.push({ geo: boxGeo, m: m4(cx + flip * w * 0.26 - 0.1, cy + h * 0.16 + 0.03,
+          zFrame + face * 0.165, 0, face < 0 ? Math.PI : 0, 0.48, 0.08, 0.4, 0.006) });
         if (!low) { // foliage overlaps the screen corner: no flat billboard
           canopyPush(m4(cx + flip * (w * 0.26 - 0.34), cy + h * 0.16 + 0.3,
             zFrame + face * 0.34, 0.3, cx, -0.2, 0.36, 0.32, 0.32),
@@ -1681,7 +1747,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       new THREE.PlaneGeometry(34.6, 22.6),
       (() => {
         const m = new THREE.MeshStandardMaterial({
-          map: deckTex, bumpMap: deckTex, bumpScale: 0.006, color: 0xa9b896,
+          map: deckTex, bumpMap: deckTex, bumpScale: 0.006, color: 0x99a686,
           roughness: 0.8, metalness: 0.02, envMapIntensity: 0.26,
         }); // rebuild 27: deck a step deeper so planting/path separate
         applyEdenPbr(m, 'concrete', 13, 9, 0.6); // moss concrete deck, finer repeat = less blotch
@@ -1721,7 +1787,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     // near the deck value so patches melt in; edges are the irregular
     // ground geometry, never ellipses or rectangles.
     const deckTints = [0x5f7a52, 0x526e46, 0x6d8a5c, 0x5c6e48, 0x678254, 0x57724c]; // saturated moss, clear of deck value
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 24; i++) {
       const px = rr(detailR, -16.2, 16.2);
       const pz = rr(detailR, -10.4, 10.4);
       if (Math.hypot((px - pondX) / 4.1, (pz - pondZ) / 2.65) < 1) continue;
@@ -1759,7 +1825,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     // partition base. The walking lanes stay comparatively clear.
     for (const [lx, lz] of [[-8, -9.05], [8, -9.05], [-15.2, -4.2], [15.2, -4.2],
       [-8, 9.15], [9.5, 9.15], [-1.9, -1.2], [1.9, -1.2], [-12.5, 4.6], [13.5, 3.2]] as Array<[number, number]>) {
-      fallenLeaves(lx, 0.032, lz, 0.95, 0.36, 12);
+      fallenLeaves(lx, 0.032, lz, 0.95, 0.36, 9);
     }
     // Door->elevator lane stays completely clean: no guide dashes,
     // no glow line — the threshold plate and skylight pool mark it.
@@ -1833,7 +1899,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
             frame.box(ex - vx * es * 0.045, 0.1, ez - vz * es * 0.045,
               0.4, 0.018, 0.045, 0x46544a, yaw);
           }
-          if (detailR() < 0.3) { // fern tuft softening the kerb foot
+          if (detailR() < 0.22) { // fern tuft softening the kerb foot
             heroLeaf.push(m4(ex + vx * es * 0.16, 0.03, ez + vz * es * 0.16,
               rr(detailR, -0.4, 0.1), detailR() * Math.PI * 2, rr(detailR, -0.2, 0.2),
               0.5, 0.44, 0.52), FERN_TINTS[Math.floor(detailR() * FERN_TINTS.length)]);
@@ -1843,6 +1909,31 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
               DAMP[Math.floor(detailR() * DAMP.length)], detailR() * Math.PI);
           }
           if (detailR() < 0.1) fallenLeaves(ex, 0.045, ez, 0.3, 0.18, 2);
+        }
+        // Rebuild 29 stepping detail, all flush in existing
+        // collectors: a drainage grate recessed at alternating
+        // plate edges (dark slot + three slats), an alternating
+        // worn tread pad, damp wet bands hugging both edges and a
+        // hairline joint groove — the ribbon reads maintained and
+        // walked, not blank. Low keeps the plain plate.
+        if (!low) {
+          const gs = sIdx % 2 ? 1 : -1;
+          const gx = pcx + vx * gs * (plateW / 2 - 0.17);
+          const gz = pcz + vz * gs * (plateW / 2 - 0.17);
+          frame.box(gx, 0.091, gz, 0.62, 0.014, 0.2, 0x2c3830, yaw);
+          for (const so of [-0.18, 0.18]) {
+            frame.box(gx + ux * so, 0.1, gz + uz * so, 0.07, 0.012, 0.17, 0x5d6f63, yaw);
+          }
+          const ts2 = sIdx % 2 ? -0.3 : 0.3;
+          stoneSolid.box(pcx + vx * ts2, 0.091, pcz + vz * ts2,
+            plen * 0.52, 0.012, 0.42, 0xaebba0, yaw + (sIdx % 2 ? 0.05 : -0.05));
+          for (const es3 of [-1, 1]) {
+            groundPatch(pcx + vx * es3 * (plateW / 2 - 0.1), 0.09,
+              pcz + vz * es3 * (plateW / 2 - 0.1), plen * 0.42, 0.11,
+              0x4c6046, -ang + rr(detailR, -0.06, 0.06));
+          }
+          frame.box(pcx + ux * (plen / 2 - 0.015), 0.09, pcz + uz * (plen / 2 - 0.015),
+            0.03, 0.012, plateW * 0.92, 0x3c4a3e, yaw);
         }
         // Moss creep + litter ON the plate edges (Medium/High only,
         // Low scatter untouched): breaks the blank ribbon surface.
@@ -1861,6 +1952,16 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       stoneSolid.box(path[i][0], 0.052, path[i][1], 1.66, 0.072, 1.66, 0x87988a,
         Math.PI / 4 + rr(detailR, -0.015, 0.015));
       groundPatch(path[i][0], 0.092, path[i][1], 0.44, 0.32, 0x92a48a, detailR() * Math.PI);
+      if (!low) { // junction drain grate + damp moss corners
+        frame.box(path[i][0], 0.091, path[i][1], 0.52, 0.014, 0.52, 0x2c3830, Math.PI / 4);
+        for (const so of [-0.16, 0, 0.16]) {
+          frame.box(path[i][0] + so, 0.1, path[i][1], 0.06, 0.012, 0.44, 0x5d6f63, Math.PI / 4);
+        }
+        for (const [ox, oz] of [[-0.72, -0.72], [0.72, 0.72]] as Array<[number, number]>) {
+          groundPatch(path[i][0] + ox, 0.04, path[i][1] + oz, 0.34, 0.24,
+            DAMP[i % DAMP.length], detailR() * Math.PI);
+        }
+      }
     }
   }
   for (const side of [-1, 1]) { // spawn pads, worn like the path
@@ -2217,6 +2318,33 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
         });
       }
       fallenLeaves(cx, 0.058, cz, rx * 0.85, rz * 0.8, 8);
+      // Rebuild 29 ordered edge: tangential stone edging segments
+      // with root gaps, a moss/litter fringe melting into the deck
+      // and an inset grass ring — the carpet reads planted and
+      // bounded, and nothing grows past its edge onto path/deck.
+      const edgeN = low ? 6 : 10;
+      for (let i = 0; i < edgeN; i++) {
+        if (i % 5 === 4) continue; // gap where roots/litter spill
+        const a = (i / edgeN) * Math.PI * 2 + drift * 0.35;
+        const ex = cx + Math.cos(a) * rx * 1.02;
+        const ez = cz + Math.sin(a) * rz * 1.04;
+        frame.box(ex, 0.055, ez, rr(detailR, 0.42, 0.62), 0.09, 0.11,
+          i % 2 ? 0x718374 : 0x7d8f80, -a + Math.PI / 2 + rr(detailR, -0.05, 0.05));
+        if (i % 2 === 0) {
+          groundPatch(cx + Math.cos(a) * rx * 1.14, 0.03, cz + Math.sin(a) * rz * 1.18,
+            rr(detailR, 0.3, 0.44), rr(detailR, 0.18, 0.28),
+            DAMP[(i + drift) % DAMP.length], detailR() * Math.PI);
+          const ps = i % 4 === 0 ? rr(detailR, 0.1, 0.16) : 0;
+          if (ps > 0) rocks.push(m4(cx + Math.cos(a + 0.3) * rx * 1.1, ps * 0.4,
+            cz + Math.sin(a + 0.3) * rz * 1.12, rr(detailR, -0.25, 0.25),
+            detailR() * Math.PI, rr(detailR, -0.25, 0.25), ps, ps * 0.6, ps * 0.85),
+          0x8b9a80);
+        }
+        if (i % 2 === 0) grassSpots.push({
+          x: cx + Math.cos(a) * rx * 0.8, y: 0.04,
+          z: cz + Math.sin(a) * rz * 0.78, s: rr(detailR, 0.85, 1.15), c: 0,
+        });
+      }
     };
     for (const side of [-1, 1]) {
       carpet(side * 5.3, -7.7, 2.15, 1.05, side > 0 ? 1 : 4);   // south clearing
@@ -2230,6 +2358,11 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       }
     }
     carpet(4.3, 6.5, 1.7, 1.0, 2); // east north hall (pond balances west)
+    if (!low) { // rebuild-29 voids: north terrace feet + east hall
+      carpet(-4.7, 8.95, 1.25, 0.72, 1);
+      carpet(4.7, 8.95, 1.25, 0.72, 4);
+      carpet(12.9, 5.65, 1.3, 0.8, 3);
+    }
   }
 
   /* ---- hero flowers: only in beds, in ordered rows ----------------- */
@@ -2272,7 +2405,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     // Puzzle petals are pulled toward grey-green shadow so the
     // sequence hue reads deep and grown, never saturated plastic.
     const petalCol = (f: number): number => puzzle
-      ? new THREE.Color(color).lerp(new THREE.Color(0x3a4038), 0.07)
+      ? new THREE.Color(color).lerp(new THREE.Color(0x3a4038), 0.03)
         .multiplyScalar(f).getHex()
       : new THREE.Color(color).lerp(new THREE.Color(0x44483e), 0.1)
         .multiplyScalar(f).getHex();
@@ -2294,9 +2427,9 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     };
     // More, narrower petals in three cupped whorls with a drooping
     // outer ring: a nodding bell silhouette, not a rosette disc.
-    ring(9, headR * 0.44, headR * 1.18, -headR * 0.16, puzzle ? -0.78 : -1.0, petalCol(puzzle ? 1.0 : 0.84));
-    ring(7, headR * 0.26, headR * 0.86, headR * 0.08, puzzle ? -1.08 : -1.24, petalCol(puzzle ? 1.14 : 0.96));
-    ring(5, headR * 0.1, headR * 0.52, headR * 0.28, puzzle ? -1.34 : -1.44, petalCol(puzzle ? 1.28 : 1.04)); // inner cup
+    ring(9, headR * 0.44, headR * 1.18, -headR * 0.16, puzzle ? -0.78 : -1.0, petalCol(puzzle ? 1.08 : 0.84));
+    ring(7, headR * 0.26, headR * 0.86, headR * 0.08, puzzle ? -1.08 : -1.24, petalCol(puzzle ? 1.22 : 0.96));
+    ring(5, headR * 0.1, headR * 0.52, headR * 0.28, puzzle ? -1.34 : -1.44, petalCol(puzzle ? 1.38 : 1.04)); // inner cup
     // Two closed side buds on short stalks: cluster, not single disc.
     for (const bs of [-1, 1]) {
       const budPos = V3(x + lean + bs * headR * 1.15, y + h - headR * 0.85, z + bs * headR * 0.4);
@@ -2597,25 +2730,28 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       // range and an outline broken by sub-clumps — no card, no disc,
       // no blob ball. Non-uniform scale keeps crowns un-spherical.
       const yaw = r() * Math.PI;
-      const ox = Math.cos(yaw) * sc * 0.28;
-      const oz = Math.sin(yaw) * sc * 0.25;
-      canopyPush(m4(cx - ox, cy - sc * 0.3, cz - oz,
+      const ox = Math.cos(yaw) * sc * 0.38;
+      const oz = Math.sin(yaw) * sc * 0.34;
+      // Eccentric tiers (rebuild 29): shade mass low/back, body
+      // wide and flatter, cap high/forward and smaller, fringe
+      // trailing — a grown crown silhouette, never a centred ball.
+      canopyPush(m4(cx - ox, cy - sc * 0.42, cz - oz,
         rr(r, -0.5, 0.5), yaw + 0.9, rr(r, -0.45, 0.45),
-        sc * rr(r, 1.12, 1.3), sc * rr(r, 1.0, 1.2), sc * rr(r, 1.08, 1.28)),
+        sc * rr(r, 1.18, 1.38), sc * rr(r, 0.88, 1.04), sc * rr(r, 1.1, 1.3)),
       LEAF_SHADE[Math.floor(r() * LEAF_SHADE.length)]);
-      canopyPush(m4(cx, cy + sc * 0.08, cz,
+      canopyPush(m4(cx + ox * 0.3, cy + sc * 0.1, cz + oz * 0.3,
         rr(r, -0.45, 0.45), yaw, rr(r, -0.4, 0.4),
-        sc * rr(r, 1.38, 1.6), sc * rr(r, 1.2, 1.42), sc * rr(r, 1.3, 1.54)),
+        sc * rr(r, 1.46, 1.68), sc * rr(r, 1.06, 1.26), sc * rr(r, 1.34, 1.56)),
       shade ? LEAF_SHADE[Math.floor(r() * LEAF_SHADE.length)]
         : LEAF_TINTS[Math.floor(r() * LEAF_TINTS.length)]);
-      canopyPush(m4(cx + ox * 1.15, cy + sc * 0.48, cz + oz * 1.15,
+      canopyPush(m4(cx + ox * 1.45, cy + sc * 0.62, cz + oz * 1.45,
         rr(r, -0.6, 0.3), yaw + 2.1, rr(r, -0.45, 0.45),
-        sc * rr(r, 0.84, 1.04), sc * rr(r, 0.68, 0.86), sc * rr(r, 0.8, 1.02)),
+        sc * rr(r, 0.76, 0.94), sc * rr(r, 0.58, 0.74), sc * rr(r, 0.72, 0.92)),
       LEAF_TINTS[Math.floor(r() * LEAF_TINTS.length)]);
       if (quality !== 'low') { // trailing fringe cluster, low and out
-        canopyPush(m4(cx - ox * 1.7, cy - sc * 0.52, cz - oz * 1.7,
+        canopyPush(m4(cx - ox * 2.1, cy - sc * 0.66, cz - oz * 2.1,
           rr(r, -0.7, 0.7), yaw + 4.0, rr(r, -0.6, 0.6),
-          sc * rr(r, 0.52, 0.68), sc * rr(r, 0.42, 0.56), sc * rr(r, 0.5, 0.66)),
+          sc * rr(r, 0.5, 0.64), sc * rr(r, 0.38, 0.5), sc * rr(r, 0.48, 0.62)),
         LEAF_SHADE[Math.floor(r() * LEAF_SHADE.length)]);
       }
     };
@@ -2693,7 +2829,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
           0.4 * s, 0.14 * s, 0.62 * s),
         LEAF_TINTS[Math.floor(r() * LEAF_TINTS.length)]);
       }
-      if (i % 3 === 0) {
+      if (i % 2 === 0) {
         const strandLen = rr(r, 0.45, 0.8) * s;
         mossStrand.push(m4Between(
           V3(end.x, end.y - 0.2 * s, end.z),
@@ -3002,8 +3138,12 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       const t = pos.getY(i) + 0.5; // 0 floor .. 1 dome
       // Soft at BOTH ends (no hard rim on ceiling or floor), peak in
       // the upper-middle where the shaft leaves the dome.
-      const v = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, t))), 1.5)
-        * (0.3 + 0.7 * t);
+      const ang = Math.atan2(pos.getZ(i), pos.getX(i));
+      // Leaf-broken shaft: angular bands + softer end falloff, so
+      // no hard cone silhouette or ceiling/floor rim survives.
+      const v = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, t))), 2.1)
+        * (0.26 + 0.74 * t)
+        * (0.72 + 0.28 * Math.sin(ang * 3 + t * 5.2) * Math.sin(ang * 2 - t * 3.1));
       colors[i * 3] = v; colors[i * 3 + 1] = v * 0.9; colors[i * 3 + 2] = v * 0.68;
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -3017,7 +3157,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     const colors = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       const rad = Math.min(1, Math.hypot(pos.getX(i), pos.getY(i)));
-      const v = Math.pow(1 - rad, 1.6) * 0.8;
+      const v = Math.pow(1 - rad, 2.0) * 0.58;
       colors[i * 3] = v; colors[i * 3 + 1] = v * 0.9; colors[i * 3 + 2] = v * 0.68;
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -3032,7 +3172,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     }
     rayGeos.push({
       geo: rayConeGeo,
-      m: m4(cx - 0.55, 3.0, cz - 1.05, 0.19, 0, 0.1, rx * 0.8, 5.9, rz * 0.8),
+      m: m4(cx - 0.55, 3.0, cz - 1.05, 0.19, 0, 0.1, rx * 0.98, 5.9, rz * 0.98),
     });
     if (pool) {
       rayGeos.push({
@@ -3041,13 +3181,13 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       });
       // Dapple: broken leaf-light pools around the main landing, so
       // the floor light reads filtered through canopy, not one disc.
-      for (let i = 0; i < 9; i++) {
+      for (let i = 0; i < 12; i++) {
         const a = i * 2.4 + cx;
         const rad = 1.1 + (i % 3) * 0.95;
         rayGeos.push({
           geo: rayPoolGeo,
           m: m4(cx - 1.15 + Math.cos(a) * rad, 0.115, cz - 2.15 + Math.sin(a) * rad * 0.72,
-            -Math.PI / 2, 0, a, 0.42 + (i % 4) * 0.17, 0.3 + (i % 3) * 0.13, 1),
+            -Math.PI / 2, 0, a, 0.34 + (i % 4) * 0.13, 0.24 + (i % 3) * 0.1, 1),
         });
       }
       // Second, narrower shaft core offset inside the main cone.
@@ -3058,7 +3198,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     }
     // Low: one skylight point light total (hemi/key carry the rest).
     if (!low || cx === 0) {
-      const light = new THREE.PointLight(0xffe4b2, low ? 32 : 31, 22, 1.5); // rebuild 27: warm daylight key
+      const light = new THREE.PointLight(0xffe0a8, low ? 32 : 34, 22, 1.5); // rebuild 29: stronger key, deeper shade
       light.position.set(cx, 5.1, cz);
       group.add(light);
     }
@@ -3068,7 +3208,7 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   skylight(0, 7.4, 3.6, 2.7, false); // no pool across the door lane
   // Domes merge with the window sheen below (same glass material).
   const godRays = new THREE.Mesh(mergeGeos(rayGeos), new THREE.MeshBasicMaterial({
-    color: 0xffe2ae, vertexColors: true, transparent: true, opacity: 0.09,
+    color: 0xffe2ae, vertexColors: true, transparent: true, opacity: 0.075,
     blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
   }));
   godRays.castShadow = false;
@@ -3076,8 +3216,8 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   godRays.renderOrder = 5;
   group.add(godRays);
   animated.push({ obj: godRays, kind: 'flow', phase: 2.6, baseY: 0 });
-  const pondLight = new THREE.PointLight(0x8ec8ae, 7, 11, 1.7);
-  group.add(new THREE.AmbientLight(0xc6d4aa, 0.21)); // rebuild 27: warm shade fill
+  const pondLight = new THREE.PointLight(0x8ec8ae, 6, 11, 1.7);
+  group.add(new THREE.AmbientLight(0xbcc9a2, 0.155)); // rebuild 29: shade stays shade
   pondLight.position.set(pondX, 2.4, pondZ);
   if (!low) group.add(pondLight);
 
@@ -3369,9 +3509,25 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
       for (let k = 0; k < cablePts.length - 1; k++) {
         branchSeg.push(m4Between(cablePts[k], cablePts[k + 1], 0.026), 0x2f3a34);
       }
-      // Live telemetry side screen on a braced steel wing.
-      frame.push(local(m4(0.82, 1.42, -0.08, 0, -0.58, 0, 0.48, 0.64, 0.045)), 0x3e4c44);
-      consoleScreen.push(local(m4(0.82, 1.42, -0.045, 0, -0.58, 0, 0.42, 0.57, 1)));
+      // Live telemetry side screen in a deep braced housing
+      // (rebuild 29): cabinet shell, recessed back-tilted pane
+      // cropping the FLORA centre, proud bezel/hood/sill, glass
+      // sheen strip and status LEDs — a machine part, not a card.
+      const wing = local(m4(0.82, 1.42, -0.06, -0.07, -0.58, 0, 1, 1, 1));
+      const wLocal = (m: THREE.Matrix4): THREE.Matrix4 => wing.clone().multiply(m);
+      frame.push(wLocal(m4(0, 0, -0.045, 0, 0, 0, 0.54, 0.7, 0.09)), 0x2f3a34);
+      frame.push(wLocal(m4(0, 0, -0.005, 0, 0, 0, 0.48, 0.64, 0.03)), 0x1e2822);
+      pushScreen(wLocal(m4(0, 0.01, 0.012, 0, 0, 0, 0.42, 0.57, 1)), 0.3, 0.7);
+      frame.push(wLocal(m4(0, 0.335, 0.03, 0.34, 0, 0, 0.56, 0.07, 0.16)), 0x46544c); // hood
+      frame.push(wLocal(m4(0, -0.335, 0.035, -0.2, 0, 0, 0.56, 0.06, 0.14)), 0x3e4c44); // sill
+      for (const sx of [-0.26, 0.26]) {
+        frame.push(wLocal(m4(sx, 0, 0.025, 0, sx > 0 ? -0.18 : 0.18, 0, 0.055, 0.68, 0.1)), 0x46544c);
+      }
+      sheenGeos.push({ geo: boxGeo, m: wLocal(m4(-0.08, 0.05, 0.028, 0, 0, 0.5, 0.09, 0.62, 0.006)) });
+      for (let k = 0; k < 3; k++) {
+        glowStrip.push(wLocal(m4(-0.14 + k * 0.14, -0.3, 0.045, 0, 0, 0, 0.07, 0.02, 0.02)),
+          k === 1 ? status : 0x7fae8c);
+      }
       frame.push(local(m4(0.7, 0.95, -0.18, 0, 0, 0.5, 0.06, 0.85, 0.06)), 0x46544c);
       frame.push(local(m4(0.78, 1.86, -0.16, 0, -0.52, 0.4, 0.05, 0.5, 0.05)), 0x46544c);
       // Planted trough over the back louvres: soil, fern fronds,
@@ -3388,44 +3544,71 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
         strandTop.clone().add(V3(rr(r, -0.06, 0.06), -rr(r, 0.34, 0.5), rr(r, -0.05, 0.05))), 0.024));
     });
     // Botanical telemetry over the decorative console screens
-    // (environment.ts bodies at (+-11,-2)/(+-11,8), screen plane at
-    // local z 0.06 under glass at 0.085): the shared grey screen read
-    // blank in Eden. Overlay rides the consoleScreen collector.
-    // Rebuild 27 audit: the 1.98 m flat overlay read as a billboard
-    // on the right wall. It shrinks, gains a proud frame, mullion
-    // bars, a fern trough along its foot and a canopy cluster
-    // overlapping one corner — a planted monitor bank with depth.
+    // (environment.ts bodies at (+-11,-2)/(+-11,8)). Rebuild 29:
+    // the flat overlay is DELETED. Three recessed panes (chart /
+    // FLORA / gauge UV sub-rects) sit at staggered depths and
+    // angles inside a deep cabinet with sloped hood, angled
+    // cheeks, mullion posts, glass sheen, LED row, cable conduit
+    // and a fern trough — parallax from every approach angle.
     for (const [dx, dz, dry] of [[-11, -2, -2.55], [11, -2, 2.55],
       [-11, 8, 1.95], [11, 8, -1.95]] as Array<[number, number, number]>) {
       const dBase = new THREE.Matrix4().compose(V3(dx, 0, dz),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, dry, 0)), V3(1, 1, 1));
       const dLocal = (m: THREE.Matrix4): THREE.Matrix4 => dBase.clone().multiply(m);
-      consoleScreen.push(dLocal(m4(0, 1.92, 0.075, 0, 0, 0, 1.68, 0.88, 1)));
+      // Cabinet shell + dark inner cavity the panes recess into.
+      frame.push(dLocal(m4(0, 1.92, -0.02, 0, 0, 0, 1.86, 1.06, 0.2)), 0x2f3a34);
+      frame.push(dLocal(m4(0, 1.92, 0.055, 0, 0, 0, 1.74, 0.94, 0.05)), 0x16211b);
+      // Triptych panes: side panes yawed in, centre proud + tilted.
+      pushScreen(dLocal(m4(-0.575, 1.92, 0.085, -0.03, 0.17, 0, 0.53, 0.86, 1)), 0.015, 0.355);
+      pushScreen(dLocal(m4(0, 1.93, 0.115, -0.055, 0, 0, 0.56, 0.88, 1)), 0.372, 0.628);
+      pushScreen(dLocal(m4(0.575, 1.92, 0.085, -0.03, -0.17, 0, 0.53, 0.86, 1)), 0.645, 0.985);
+      // Mullion posts + outer cheeks proud of the glass.
+      for (const sx of [-0.295, 0.295]) {
+        frame.push(dLocal(m4(sx, 1.92, 0.13, 0, 0, 0, 0.055, 0.96, 0.09)), 0x35423a);
+      }
+      for (const sx of [-0.9, 0.9]) {
+        frame.push(dLocal(m4(sx, 1.92, 0.06, 0, sx > 0 ? -0.3 : 0.3, 0,
+          0.11, 1.1, 0.26)), 0x46544c);
+      }
+      // Sloped hood with slat gaps + deep sill.
+      frame.push(dLocal(m4(0, 2.47, 0.1, 0.42, 0, 0, 1.92, 0.07, 0.34)), 0x3e4c44);
+      for (const sx of [-0.6, 0, 0.6]) {
+        frame.push(dLocal(m4(sx, 2.52, 0.16, 0.42, 0, 0, 0.34, 0.035, 0.3)), 0x55665a);
+      }
+      frame.push(dLocal(m4(0, 1.38, 0.12, -0.16, 0, 0, 1.9, 0.09, 0.3)), 0x3e4c44);
+      // Glass sheen strips at pane depth + LED row on the sill.
+      sheenGeos.push({ geo: boxGeo, m: dLocal(m4(-0.62, 1.98, 0.13, 0, 0.17, 0.48, 0.1, 0.8, 0.006)) });
+      sheenGeos.push({ geo: boxGeo, m: dLocal(m4(0.1, 2.0, 0.16, 0, 0, 0.48, 0.12, 0.82, 0.006)) });
+      for (let k = 0; k < 5; k++) {
+        glowStrip.push(dLocal(m4(-0.56 + k * 0.28, 1.42, 0.24, 0, 0, 0, 0.13, 0.022, 0.02)),
+          k % 2 ? 0x7fae8c : 0xd8b878);
+      }
       if (!low) {
-        // Proud frame + cheeks + mullions over the glass.
-        frame.push(dLocal(m4(0, 2.4, 0.1, 0, 0, 0, 1.82, 0.09, 0.14)), 0x3e4c44);
-        frame.push(dLocal(m4(0, 1.44, 0.1, 0, 0, 0, 1.82, 0.09, 0.14)), 0x3e4c44);
-        for (const sx of [-0.88, 0.88]) {
-          frame.push(dLocal(m4(sx, 1.92, 0.08, 0, sx > 0 ? -0.22 : 0.22, 0,
-            0.1, 1.04, 0.2)), 0x46544c);
+        // Cheek vents, cable conduit down to the deck, fern trough
+        // along the sill foot, moss strand + canopy over one corner.
+        for (const sx of [-0.93, 0.93]) {
+          for (let v = 0; v < 3; v++) {
+            frame.push(dLocal(m4(sx, 1.68 + v * 0.2, 0.1, 0, sx > 0 ? -0.3 : 0.3, 0,
+              0.04, 0.05, 0.18)), 0x1e2822);
+          }
         }
-        for (const sx of [-0.3, 0.34]) {
-          frame.push(dLocal(m4(sx, 1.92, 0.11, 0, 0, 0, 0.045, 0.9, 0.05)), 0x35423a);
+        const conduit = [V3(0.86, 1.5, -0.04), V3(0.92, 0.8, -0.1), V3(0.98, 0.06, -0.22)]
+          .map((pt) => pt.applyMatrix4(dBase));
+        for (let k = 0; k < conduit.length - 1; k++) {
+          branchSeg.push(m4Between(conduit[k], conduit[k + 1], 0.032), 0x2f3a34);
         }
-        glowStrip.push(dLocal(m4(-0.42, 1.36, 0.12, 0, 0, 0, 0.7, 0.025, 0.03)), 0x7fae8c);
-        // Fern trough along the foot + moss strand off one cheek.
-        soilSolid.push(dLocal(m4(0, 1.34, 0.16, 0, 0, 0, 1.6, 0.07, 0.24)), 0x5f4e3a);
-        for (const sx of [-0.62, -0.24, 0.16, 0.56]) {
-          heroLeaf.push(dLocal(m4(sx, 1.38, 0.18, 0.55, sx * 3.1, 0,
-            0.55, 0.52, 0.66)), FERN_TINTS[Math.abs(Math.round(sx * 10)) % FERN_TINTS.length]);
+        soilSolid.push(dLocal(m4(0, 1.3, 0.22, 0, 0, 0, 1.66, 0.08, 0.26)), 0x5f4e3a);
+        soilSolid.push(dLocal(m4(-0.3, 1.345, 0.22, 0, 0.04, 0, 0.8, 0.025, 0.18)), 0x687a58);
+        for (const sx of [-0.66, -0.26, 0.14, 0.58]) {
+          heroLeaf.push(dLocal(m4(sx, 1.34, 0.24, 0.55, sx * 3.1, 0,
+            0.5, 0.48, 0.6)), FERN_TINTS[Math.abs(Math.round(sx * 10)) % FERN_TINTS.length]);
         }
-        const strandTop = V3(0.86, 2.36, 0.14).applyMatrix4(dBase);
+        const strandTop = V3(0.88, 2.42, 0.16).applyMatrix4(dBase);
         mossStrand.push(m4Between(strandTop,
           strandTop.clone().add(V3(0.05, -0.55, 0.06)), 0.028));
-        // Canopy cluster overlapping the top corner (world matrix).
-        const corner = V3(-0.82, 2.42, 0.34).applyMatrix4(dBase);
+        const corner = V3(-0.84, 2.5, 0.36).applyMatrix4(dBase);
         canopyPush(m4(corner.x, corner.y, corner.z, 0.3, dry, -0.25,
-          0.52, 0.44, 0.48), LEAF_SHADE[1]);
+          0.5, 0.42, 0.46), LEAF_SHADE[1]);
       }
     }
   }
@@ -3509,8 +3692,8 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
     puzzleGlowPts.forEach((pt, i) => { gp[i * 3] = pt.x; gp[i * 3 + 1] = pt.y; gp[i * 3 + 2] = pt.z; });
     glowGeo.setAttribute('position', new THREE.BufferAttribute(gp, 3));
     const halo = new THREE.Points(glowGeo, new THREE.PointsMaterial({
-      color: 0xffd9a0, size: 0.6, map: dotSprite(), alphaTest: 0.01,
-      transparent: true, opacity: 0.17, depthWrite: false,
+      color: 0xffd9a0, size: 0.72, map: dotSprite(), alphaTest: 0.01,
+      transparent: true, opacity: 0.22, depthWrite: false,
       blending: THREE.AdditiveBlending, sizeAttenuation: true,
     }));
     halo.castShadow = false; halo.renderOrder = 6;
@@ -3550,16 +3733,16 @@ export function buildEdenSet(mats: MaterialSet, accent: number, quality: string)
   grassCollector.flush(group, grassGeo, grassMat);
   glowStrip.flush(group, boxGeo, glowStripMat);
   puzzleCentre.flush(group, centreGeo, puzzleCentreMat);
-  const screenMesh = consoleScreen.flush(group, new THREE.PlaneGeometry(1, 1), screenMat, false);
-  if (screenMesh) {
-    // Live telemetry: slow scroll + brightness breathing, no extra draw.
-    screenMesh.onBeforeRender = () => {
-      const t = performance.now() / 1000;
-      screenTex.offset.y = (t * 0.018) % 1;
-      const v = 0.78 + Math.sin(t * 2.2) * 0.06; // dimmer: screen sits in the scene, not on it
-      screenMat.color.setRGB(v, v, v);
-    };
-  }
+  const screenMesh = new THREE.Mesh(mergeGeos(screenGeos), screenMat);
+  screenMesh.castShadow = false; screenMesh.receiveShadow = false;
+  group.add(screenMesh);
+  // Telemetry breathing only — the header must stay readable, so
+  // no scroll; a faint brightness pulse sells the live screen.
+  screenMesh.onBeforeRender = () => {
+    const t = performance.now() / 1000;
+    const v = 0.84 + Math.sin(t * 2.2) * 0.05;
+    screenMat.color.setRGB(v, v, v);
+  };
   const skyMesh = new THREE.Mesh(mergeGeos(skyGeos), gradientMat());
   skyMesh.castShadow = false; skyMesh.receiveShadow = false;
   group.add(skyMesh);

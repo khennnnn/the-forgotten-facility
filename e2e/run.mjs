@@ -22,6 +22,10 @@ try{
  const host=await ctxA.newPage(),guest=await ctxB.newPage();hostPage=host;guestPage=guest;watch(host,'host');watch(guest,'guest');
  await host.goto(base,{waitUntil:'domcontentloaded',timeout:120000});await host.waitForFunction(()=>document.querySelector('#menu')?.classList.contains('active'),null,{timeout:180000});await sleep(500);
  
+ await host.mouse.click(80,80);await sleep(1800);
+ const menuAudio=await host.evaluate(()=>window.__TFF_TEST__.metrics());
+ console.log('MENU_AUDIO',JSON.stringify(menuAudio.audio),menuAudio.audioLevel);
+ if(menuAudio.audio.running!=='running'||menuAudio.audio.chapter!==0||menuAudio.audio.musicNodes<3||menuAudio.audioLevel<.002)throw new Error('menu music did not start audibly');
  await host.fill('#player-name','NOVA',{timeout:180000});await domClick(host,'#create-btn');
  await host.waitForFunction(()=>document.querySelector('#lobby')?.classList.contains('active'),null,{timeout:180000});
  const code=(await host.textContent('#room-code')).trim();console.log('ROOM_CODE',code);
@@ -41,6 +45,36 @@ try{
  await host.waitForFunction(()=>window.__TFF_TEST__?.isInGame(),null,{timeout:180000});
  await guest.waitForFunction(()=>window.__TFF_TEST__?.isInGame(),null,{timeout:180000});
  await sleep(600);
+ const lookBefore=await host.evaluate(()=>window.__TFF_TEST__.getPlayer());
+ const promptVisible=await host.evaluate(()=>!document.querySelector('#look-prompt').classList.contains('hidden'));
+ console.log('LOOK_PROMPT',promptVisible,lookBefore);if(!promptVisible)throw new Error('look prompt not visible after entering game');
+ await host.mouse.move(90,90);await host.mouse.down();await host.mouse.move(190,55,{steps:8});await host.mouse.up();await sleep(250);
+ const lookAfterDrag=await host.evaluate(()=>window.__TFF_TEST__.getPlayer());
+ console.log('DRAG_LOOK',lookBefore,lookAfterDrag);
+ if(Math.abs(lookAfterDrag.yaw-lookBefore.yaw)<.1||Math.abs(lookAfterDrag.pitch-lookBefore.pitch)<.03)throw new Error('drag look did not change yaw/pitch');
+ await host.click('#look-prompt');await sleep(500);
+ const lockState=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),player:window.__TFF_TEST__.getPlayer(),metrics:window.__TFF_TEST__.metrics()}));
+ console.log('POINTER_LOCK',JSON.stringify(lockState));
+ if(lockState.locked){const yaw0=lockState.player.yaw;await host.mouse.move(240,135);await host.mouse.move(340,105,{steps:8});await sleep(250);const yaw1=(await host.evaluate(()=>window.__TFF_TEST__.getPlayer())).yaw;console.log('POINTER_LOCK_LOOK',yaw0,yaw1);if(Math.abs(yaw1-yaw0)<.03)throw new Error('pointer lock mouse look did not change yaw')}
+ if(lockState.locked){
+   await host.mouse.click(240,135,{button:'right'});await sleep(500);
+   let ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden'),prompt:!document.querySelector('#look-prompt').classList.contains('hidden')}));
+   console.log('RIGHT_CLICK_SHOW_CURSOR',JSON.stringify(ui));if(ui.locked||ui.pause||!ui.prompt)throw new Error('right-click did not show cursor without pause');
+   await host.mouse.click(240,135,{button:'right'});await host.waitForFunction(()=>Boolean(document.pointerLockElement),null,{timeout:6000}).catch(()=>{});await sleep(300);
+   ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden')}));
+   console.log('RIGHT_CLICK_HIDE_CURSOR',JSON.stringify(ui));if(!ui.locked||ui.pause)throw new Error('right-click did not re-lock pointer');
+   await host.keyboard.press('Escape');await sleep(700);
+   ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden')}));
+   console.log('ESC_PAUSE',JSON.stringify(ui));if(ui.locked||!ui.pause)throw new Error('Esc did not pause/release cursor');
+   await host.click('#pause-settings');await sleep(400);
+   ui=await host.evaluate(()=>({pause:!document.querySelector('#pause').classList.contains('hidden'),modal:!document.querySelector('#modal').classList.contains('hidden'),settings:document.querySelector('#modal-content')?.textContent?.includes('Chất lượng đồ họa')}));
+   console.log('PAUSE_SETTINGS_STACK',JSON.stringify(ui));if(ui.pause||!ui.modal||!ui.settings)throw new Error('settings did not replace pause cleanly');
+   await host.screenshot({path:path.join(shots,'pause-settings-stack.png')});
+   await host.click('#modal-close');await sleep(400);
+   ui=await host.evaluate(()=>({pause:!document.querySelector('#pause').classList.contains('hidden'),modal:!document.querySelector('#modal').classList.contains('hidden')}));
+   console.log('SETTINGS_BACK_TO_PAUSE',JSON.stringify(ui));if(!ui.pause||ui.modal)throw new Error('closing settings did not return to pause');
+   await host.click('#resume-btn');await sleep(700);
+ }
  const before=await host.evaluate(()=>window.__TFF_TEST__.getPlayer());
  await host.keyboard.down('w');
  let after=before;

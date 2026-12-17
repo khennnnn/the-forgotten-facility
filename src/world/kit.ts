@@ -718,7 +718,7 @@ export function chamferBoxGeo(w: number, h: number, d: number, c = 0.03): THREE.
  */
 export function chamferPlateGeo(w: number, h: number, d: number, variant = 0): THREE.BufferGeometry {
   void variant;
-  return cachedGeo(`cplate28:${w}:${h}:${d}`, () => {
+  return cachedGeo(`cplate29:${w}:${h}:${d}`, () => {
     const bev = Math.min(0.03, d * 0.38);
     const hw = w / 2 - bev, hh = h / 2 - bev;
     const cut = Math.min(Math.min(w, h) * 0.11, 0.16);
@@ -796,6 +796,13 @@ export function chamferPlateGeo(w: number, h: number, d: number, variant = 0): T
         ring.push({ geo: UNIT_PLANE, color: 0x333d38,
           matrix: mat4(w * fx, h / 2 - h * fl / 2, d / 2 + 0.004, ZERO,
             [Math.min(0.035, w * 0.03), h * fl, 1]) });
+      // Rebuild 29: diagonal corner gussets tying the pressed ring
+      // into the leaf - formed sheet steel has folded corners, a
+      // flat printed rectangle does not.
+      for (const gx of [-1, 1]) for (const gy of [-1, 1])
+        ring.push({ geo: UNIT_BOX, color: gx * gy > 0 ? 0x707a72 : 0x4c5652,
+          matrix: mat4(gx * (ix - bw * 0.7), gy * (iy - bw * 0.7), bz + 0.004,
+            [0, 0, gx * gy * Math.PI / 4], [bw * 2.1, bw * 0.55, 0.016]) });
       ring.push(
         { geo: UNIT_PLANE, color: 0x262e2a, matrix: mat4(0, -h / 2 + h * 0.055, d / 2 + 0.004, ZERO, [w * 0.88, h * 0.07, 1]) },
         { geo: UNIT_PLANE, color: 0xd6dcd2, matrix: mat4(-w * 0.18, -h * 0.3, d / 2 + 0.007, [0, 0, 0.22], [w * 0.3, 0.012, 1]) },
@@ -823,7 +830,7 @@ export function panelFrameGeo(w: number, h: number, depth = 0.07, rail = 0.09, v
     { geo: UNIT_BOX, color: 0x4c5652, matrix: mat4(w / 2 - rail / 2, 0, 0, ZERO, [rail, h, depth]) },
     { geo: UNIT_BOX, color: 0x454f48, matrix: mat4(0, -h / 2 - rail * 0.3, depth * 0.5, ZERO, [w * 1.01, rail * 0.72, depth * 2.7]) },
   ]));
-  return cachedGeo(`pframe28:${w}:${h}:${depth}:${rail}:${variant}`, () => {
+  return cachedGeo(`pframe29:${w}:${h}:${depth}:${rail}:${variant}`, () => {
     const frameRingGeo = (rw: number, rh: number, rRail: number, rDepth: number) => {
       const cut = Math.min(Math.min(rw, rh) * 0.11, 0.16);
       const ring = (hw: number, hh: number, c: number) => {
@@ -893,6 +900,20 @@ export function panelFrameGeo(w: number, h: number, depth = 0.07, rail = 0.09, v
         matrix: mat4(-w * 0.22, -h / 2 - rail * 0.3, depth * 1.88, [0, 0, 0.16],
           [w * 0.34, rail * 0.1, 1]) },
     ];
+    // Rebuild 29 shell depth: hood underside in deep shade with a
+    // worn drip edge, triangular sill gussets at both ends and a
+    // shadow gap where the carcass meets the wall - the cabinet
+    // casts/occludes like cast machinery, not a framed print.
+    parts.push({ geo: UNIT_PLANE, color: 0x141a18,
+      matrix: mat4(0, h / 2 + rail * 0.18, depth * 0.95, [0.42, 0, 0], [w * 0.98, depth * 1.7, 1]) });
+    parts.push({ geo: UNIT_BOX, color: WORN,
+      matrix: mat4(0, h / 2 + rail * 0.02, depth * 1.62, [0.42, 0, 0], [w * 0.98, rail * 0.12, 0.014]) });
+    for (const gx of [-1, 1])
+      parts.push({ geo: UNIT_BOX, color: 0x39423e,
+        matrix: mat4(gx * (w / 2 - rail * 0.4), -h / 2 - rail * 0.55, depth * 0.85,
+          [0.7, 0, 0], [rail * 0.5, rail * 1.5, depth * 1.1]) });
+    parts.push({ geo: UNIT_PLANE, color: 0x10140f,
+      matrix: mat4(0, 0, -depth * 0.62, ZERO, [w * 1.04, h * 1.03, 1]) });
     if (w > 0.7) {
       const hingeSide = variant % 2 ? -1 : 1;
       // Two hinge barrels with caps, aligned on the stile.
@@ -994,7 +1015,7 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
     ];
     return mergeParts(parts);
   });
-  return cachedGeo(`pinset28:${w}:${h}:${depth}:${v}`, () => {
+  return cachedGeo(`pinset29:${w}:${h}:${depth}:${v}`, () => {
     type Part = { geo: THREE.BufferGeometry; matrix: THREE.Matrix4; color: number };
     // Rebuild 28 palette: blue-grey steel, not flat olive (audit).
     // Slab/field/recess separated by full value steps; warmth only
@@ -1038,6 +1059,17 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
     const seamX = w * (v % 2 ? -0.18 : 0.22);
     flat(seamX, 0, depth * 0.64, 0.016, h * 0.86, ZERO, 0x141a16);
     flat(seamX + 0.014, 0, depth * 0.635, 0.008, h * 0.86, ZERO, 0x7e8a80);
+    // Rebuild 29 pressed-well reveals: angled walls stepping from
+    // the door face down to each register field (shade at the head,
+    // bounce at the foot, darker hinge-side wall), so the fields
+    // are real recesses with parallax, not gradient stickers.
+    for (const [fy, fh, fz] of [[h * 0.2, h * 0.5, depth * 0.56],
+      [-h * 0.27, h * 0.42, depth * 0.48]] as const) {
+      box(0, fy + fh / 2, fz + depth * 0.1, w * 0.92, h * 0.028, depth * 0.42, [0.55, 0, 0], 0x141a16);
+      box(0, fy - fh / 2, fz + depth * 0.1, w * 0.92, h * 0.024, depth * 0.42, [-0.55, 0, 0], 0x707a72);
+      box(-w * 0.46, fy, fz + depth * 0.1, w * 0.02, fh, depth * 0.42, [0, 0.55, 0], 0x222a26);
+      box(w * 0.46, fy, fz + depth * 0.1, w * 0.02, fh, depth * 0.42, [0, -0.55, 0], 0x46524c);
+    }
     // Glass screen well: deep bezel of four long bars, dark glass,
     // three long data traces of unequal length, one diagonal
     // reflection streak. No bar-chart grid, no scanline ticks.
@@ -1161,6 +1193,23 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
         [0, 0, -0.6], 0xc8d8dc);
       parts.push({ geo: flatRingGeo(r * 0.87, r * 0.92, 1.15, 0.75), color: 0xaeb8b2,
         matrix: mat4(cx, cy, depth * 1.42) });
+      // Rebuild 29 convex-glass read: a second, tighter dome-edge
+      // arc inside the rim, a dark refraction crescent opposite the
+      // glint, three bezel screws with slots, and a printed maker
+      // ring around the hub - the dial sits under curved glass in
+      // a screwed bezel, never a flat disc with a sticker sheen.
+      parts.push({ geo: flatRingGeo(r * 0.78, r * 0.82, 0.95, 0.85), color: 0xd8e4e6,
+        matrix: mat4(cx, cy, depth * 1.47) });
+      parts.push({ geo: flatRingGeo(r * 0.8, r * 0.88, 1.3, -2.2), color: 0x4a4234,
+        matrix: mat4(cx, cy, depth * 1.4) });
+      parts.push({ geo: flatRingGeo(r * 0.2, r * 0.24), color: 0x7a7260,
+        matrix: mat4(cx, cy, depth * 1.21) });
+      for (const sa of [0.5, 2.6, 4.7]) {
+        const sx2 = cx + Math.cos(sa) * r * 0.97, sy2 = cy + Math.sin(sa) * r * 0.97;
+        parts.push({ geo: gradDiscGeo(r * 0.085, 0xb4c0c2, 0x39423e, 0.7),
+          color: 0xffffff, matrix: mat4(sx2, sy2, depth * 1.5) });
+        flat(sx2, sy2, depth * 1.52, r * 0.12, r * 0.03, [0, 0, sa + 0.7], 0x141a16);
+      }
       // copper impulse pipe: down from the can, elbow, manifold stub
       const pr = Math.max(0.012, r * 0.09);
       parts.push({ geo: cylGeo(pr, pr, r * 0.85, 6), color: COPPER,
@@ -1208,6 +1257,18 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
         flat(cx, by - vh / blades * 0.4, depth * 0.78, vw * 0.94, vh / blades * 0.34,
           ZERO, 0x0a0e0c);                                                   // shadow gap (occlusion print)
       }
+      // Rebuild 29 vent depth: a second, darker blade row offset
+      // half a pitch behind the front blades (visible through the
+      // shadow gaps), insect-mesh verticals behind that, and a
+      // centre mullion with worn edge in front - three real layers.
+      for (let i = 0; i < blades; i++) {
+        const by = cy + vh / 2 - i * (vh / blades);
+        box(cx, by, depth * 0.64, vw * 0.92, vh / blades * 0.5, 0.012, [0.72, 0, 0], 0x1c2420);
+      }
+      for (const fx of [-0.32, 0, 0.32])
+        box(cx + vw * fx, cy, depth * 0.58, 0.012, vh * 0.94, 0.01, ZERO, 0x2c3632);
+      box(cx, cy, depth * 0.98, 0.028, vh * 1.0, depth * 0.24, ZERO, 0x565e58);
+      flat(cx - 0.012, cy, depth * 1.11, 0.008, vh * 0.96, ZERO, WORN);
       box(cx, cy + vh / 2 + 0.012, depth * 0.86, vw * 1.02, 0.035, depth * 0.42,
         [0.3, 0, 0], STEEL);                                                 // head rail / drip
       box(cx, cy - vh / 2 - 0.02, depth * 0.92, vw * 1.02, 0.04, depth * 0.55,
@@ -1238,7 +1299,14 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
         parts.push({ geo: cylGeo(cr, cr, hh * 0.9, 6), color: cc,
           matrix: mat4(cx + len / 2 + 0.11, cy + hh * dy - 0.09 - hh * 0.45, depth * 0.82) });
       }
-      const groups = [[3, 0.06], [2, 0.38], [4, 0.62], [1, 0.92]] as const;
+      // Rebuild 29: cable loom along the channel floor (two unequal
+      // runs disappearing under the blank covers) so the slot is a
+      // wired raceway with depth, not a black groove.
+      parts.push({ geo: cylGeo(0.017, 0.017, len * 0.92, 6), color: 0x161c1a,
+        matrix: mat4(cx, cy - hh * 0.3, depth * 0.82, [0, 0, Math.PI / 2]) });
+      parts.push({ geo: cylGeo(0.011, 0.011, len * 0.88, 6), color: COPPER,
+        matrix: mat4(cx, cy - hh * 0.16, depth * 0.86, [0, 0, Math.PI / 2]) });
+      const groups = [[3, 0.06], [2, 0.38], [4, 0.6], [1, 0.92]] as const;
       let gi = 0;
       for (const [count, at] of groups) {
         if ((gi + v) % 4 === 3) { // blank cover length instead of levers
@@ -1248,6 +1316,8 @@ export function panelInsetGeo(w: number, h: number, depth = 0.06, variant = 0): 
           for (let i = 0; i < count; i++) {
             const x = cx - len / 2 + len * at + i * Math.min(0.085, len * 0.055);
             const on = (i + gi + v) % 3 !== 1;
+            parts.push({ geo: cylGeo(0.016, 0.016, 0.052, 6), color: STEEL,
+              matrix: mat4(x, cy, depth * 0.92, [0, 0, Math.PI / 2]) }); // pivot barrel
             box(x, cy, depth * 0.95, 0.028, hh * 0.52, depth * 0.5,
               [on ? -0.34 : 0.34, 0, 0], 0x22282a);            // lever
             flat(x, cy + (on ? hh * 0.3 : -hh * 0.3), depth * 1.2,

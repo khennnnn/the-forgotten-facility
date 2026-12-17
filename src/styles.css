@@ -268,3 +268,9 @@ body.cinematic #subtitle{bottom:calc(7vh + 58px)}
   .hud-top-left{max-width:56vw}
   #toast-stack{max-height:26vh}
 }
+
+#look-prompt{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);pointer-events:auto;display:grid;gap:5px;min-width:min(420px,82vw);padding:15px 22px;border:1px solid rgba(110,231,255,.65);background:rgba(3,12,20,.78);color:#e8f6ff;box-shadow:0 18px 50px rgba(0,0,0,.45);cursor:pointer;text-align:center}
+#look-prompt strong{font-size:17px;letter-spacing:.02em}#look-prompt span{font-size:13px;color:#b9cfdd}
+#game-canvas{touch-action:none}
+#modal,#pause{background:rgba(1,5,10,.72);backdrop-filter:blur(10px)}
+#modal .glass-panel,#pause .glass-panel{background:linear-gradient(145deg,rgba(10,29,44,.97),rgba(3,11,19,.97))}
