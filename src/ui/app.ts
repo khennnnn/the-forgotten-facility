@@ -27,7 +27,7 @@ export class GameApp{
   private keys=new Set<string>(); private partner:CharacterRig|null=null; private partnerTarget=new THREE.Vector3(13,0,-6.5); private partnerYaw=Math.PI; private partnerAnim='idle'; private partnerFlash=false; private partnerBuffer:{at:number;pos:THREE.Vector3;yaw:number;anim:string;flash:boolean;seq:number}[]=[]; private lastPartnerSeq=0; private lastStateSeq=0; private seenActions=new Set<string>(); private guestTransform:TransformState|null=null;
   private flashlight=new THREE.SpotLight(0xfff2cf,0,28,.5,.45,1.35); private clock=new THREE.Clock(); private elapsed=0;
   private lastTransformSend=0; private footstepAt=0; private nearestId=''; private terminalId=''; private codeBuffer=''; private pingPos:THREE.Vector3|null=null; private pingUntil=0;
-  private fpsFrames=0;private lastRenderAt=0;private lastShadowAt=-1; private fpsAt=performance.now(); private fps=0; private autoScale=1.15; private autoTier=0; private frameEmaMs=16.7; private lastAutoAt=0; private lastAutoUpAt=0; private renderScale=1; private dragLook:{id:number;x:number;y:number}|null=null; private hadPointerLock=false; private intentionalUnlock=false; private modalReturnPause=false; private desiredPointerLock=false; private relockTimer=0; private voiceOn=false; private muted=false;
+  private fpsFrames=0;private lastRenderAt=0;private lastShadowAt=-1; private fpsAt=performance.now(); private fps=0; private autoScale=1.15; private autoTier=0; private frameEmaMs=16.7; private lastAutoAt=0; private lastAutoUpAt=0; private renderScale=1; private dragLook:{id:number;x:number;y:number}|null=null; private hadPointerLock=false; private intentionalUnlock=false; private modalReturnPause=false; private desiredPointerLock=false; private relockTimer=0; private lastPointerUnlockAt=0; private pointerLockFailed=false; private lockRetryDeadline=0; private voiceOn=false; private muted=false;
   private subtitleToken=0; private pendingChapter=1;private lastChapter=1;private cutsceneShownAt=0; private pendingState:CampaignState|null=null; private lastObjectiveKey='';
   private worldChapter=0; private worldQuality=''; private partnerKey=''; private softwareGl=false;
   /** Quality actually rendered: Auto on a software rasterizer
@@ -126,16 +126,16 @@ export class GameApp{
     $('ending-menu').onclick=()=>this.leaveToMenu();
     document.addEventListener('keydown',e=>this.onKey(e,true));document.addEventListener('keyup',e=>this.onKey(e,false));
     document.addEventListener('mousemove',e=>{if(document.pointerLockElement)this.look(e.movementX,e.movementY)});
-    document.addEventListener('pointerlockchange',()=>{const locked=Boolean(document.pointerLockElement);if(locked){this.hadPointerLock=true;this.intentionalUnlock=false}else if(this.inGame&&this.hadPointerLock&&!this.intentionalUnlock&&this.noOverlay())this.openPause();this.updateLookPrompt()});
-    document.addEventListener('pointerlockerror',()=>{this.updateLookPrompt(true);this.scheduleRelock()});
+    document.addEventListener('pointerlockchange',()=>{const locked=Boolean(document.pointerLockElement);if(locked){this.hadPointerLock=true;this.intentionalUnlock=false;this.pointerLockFailed=false;this.lockRetryDeadline=0;window.clearTimeout(this.relockTimer)}else{this.lastPointerUnlockAt=performance.now();if(this.inGame&&this.hadPointerLock&&!this.intentionalUnlock&&this.noOverlay())this.openPause()}this.updateLookPrompt()});
+    document.addEventListener('pointerlockerror',()=>{this.pointerLockFailed=true;this.updateLookPrompt(true);this.scheduleRelock()});
     const canvas=$<HTMLCanvasElement>('game-canvas');
-    canvas.addEventListener('pointerdown',e=>{if(!this.canLook()||document.pointerLockElement||e.button!==0)return;this.lockPointer();this.dragLook={id:e.pointerId,x:e.clientX,y:e.clientY};try{canvas.setPointerCapture?.(e.pointerId)}catch{}});
+    canvas.addEventListener('pointerdown',e=>{if(!this.canLook()||document.pointerLockElement||e.button!==0)return;this.lockPointer(true);this.dragLook={id:e.pointerId,x:e.clientX,y:e.clientY};try{canvas.setPointerCapture?.(e.pointerId)}catch{}});
     canvas.addEventListener('pointermove',e=>{if(!this.dragLook||e.pointerId!==this.dragLook.id)return;const dx=e.clientX-this.dragLook.x,dy=e.clientY-this.dragLook.y;this.dragLook.x=e.clientX;this.dragLook.y=e.clientY;this.look(dx,dy)});
     const endDrag=(e:PointerEvent)=>{if(this.dragLook?.id===e.pointerId)this.dragLook=null};
     canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
-    $('look-prompt').addEventListener('click',()=>this.lockPointer());
+    $('look-prompt').addEventListener('pointerdown',e=>{if(e.button===0)this.lockPointer(true)});
     document.addEventListener('contextmenu',e=>{if(this.inGame)e.preventDefault()});
-    document.addEventListener('pointerdown',e=>{if(e.button!==2||!this.inGame)return;e.preventDefault();if(document.pointerLockElement){this.desiredPointerLock=false;this.exitPointer()}else if(this.canLook())this.lockPointer();setTimeout(()=>this.updateLookPrompt(),50)});
+    document.addEventListener('pointerdown',e=>{if(e.button!==2||!this.inGame)return;e.preventDefault();if(document.pointerLockElement){this.desiredPointerLock=false;this.exitPointer()}else if(this.canLook())this.lockPointer(true);setTimeout(()=>this.updateLookPrompt(),50)});
   }
   private renderAvatars(){const row=$('avatar-row');row.innerHTML='';AVATARS.forEach(a=>{const b=document.createElement('button');b.type='button';b.className='avatar-choice'+(this.profile.avatar===a.icon?' selected':'');b.textContent=a.icon;b.style.color=a.color;b.title='Avatar';b.onclick=()=>{this.profile.avatar=a.icon;this.profile.color=a.color;this.save.profile=this.profile;writeSave(this.save);this.renderAvatars();this.audio.ui()};row.appendChild(b)})}
   private updateContinue(){const cp=this.save.checkpoint;const btn=$('continue-btn');btn.classList.toggle('hidden',!cp);if(cp)$('continue-detail').textContent=`${chapterDef(cp.chapter).title} • checkpoint đã lưu`}
@@ -339,9 +339,9 @@ export class GameApp{
     else{title.textContent='ECHO Terminal';body.innerHTML='<p>—</p>'}
     const close=document.createElement('button');close.className='terminal-btn';close.textContent=vi?'Đóng':'Close';close.onclick=()=>this.closeTerminal();actions.appendChild(close);
   }
-  private closeTerminal(){$('terminal').classList.add('hidden');$('terminal').classList.remove('active');if(this.inGame)this.lockPointer()}
+  private closeTerminal(){$('terminal').classList.add('hidden');$('terminal').classList.remove('active');if(this.inGame)this.lockPointer(true)}
   private openModal(html:string){$('modal-content').innerHTML=html;$('modal').classList.remove('hidden');$('modal').classList.add('active');this.exitPointer();this.updateLookPrompt()}
-  private closeModal(){$('modal').classList.add('hidden');$('modal').classList.remove('active');if(this.modalReturnPause&&this.inGame){this.modalReturnPause=false;$('pause').classList.remove('hidden');$('pause').classList.add('active');this.updateLookPrompt()}else if(this.inGame&&$('pause').classList.contains('hidden'))this.lockPointer()}
+  private closeModal(){$('modal').classList.add('hidden');$('modal').classList.remove('active');if(this.modalReturnPause&&this.inGame){this.modalReturnPause=false;$('pause').classList.remove('hidden');$('pause').classList.add('active');this.updateLookPrompt()}else if(this.inGame&&$('pause').classList.contains('hidden'))this.lockPointer(true)}
   private openSettings(fromPause=false){
     if(fromPause){this.modalReturnPause=true;$('pause').classList.add('hidden');$('pause').classList.remove('active')}
     const s=this.settings,vi=s.lang==='vi';
@@ -370,14 +370,30 @@ export class GameApp{
     this.openModal(`<p class="eyebrow">INVENTORY</p><h2>${t(this.settings.lang,'inventory')}</h2>${cards.length?`<div class="inventory-grid">${cards.map(({id,owner})=>`<button class="item-card" data-item="${id}"><span class="item-icon">${ITEMS[id]?.icon||'◇'}</span><strong>${ITEMS[id]?.[this.settings.lang]||id}</strong><p>${owner}</p><p>${this.settings.lang==='vi'?ITEMS[id]?.descVi:ITEMS[id]?.descEn}</p></button>`).join('')}</div>`:`<p>${vi?'Hành trang trống. Vật phẩm nhặt được sẽ xuất hiện ở đây để quan sát và sử dụng.':'Your inventory is empty. Collected items appear here for inspection and use.'}</p>`}`);
     $('modal-content').querySelectorAll('[data-item]').forEach(b=>b.addEventListener('click',()=>{const id=(b as HTMLElement).dataset.item;if(id){this.closeModal();this.toast(ITEMS[id]?.[this.settings.lang]||id,vi?'Mang vật phẩm tới thang máy/cổng ở phía bắc.':'Take the item to the elevator/gate in the north.')}}))}
   private openPause(){if(!this.inGame)return;$('pause').classList.remove('hidden');$('pause').classList.add('active');this.exitPointer();this.updateLookPrompt()}
-  private resumeGame(){this.modalReturnPause=false;$('pause').classList.add('hidden');$('pause').classList.remove('active');$('modal').classList.add('hidden');$('modal').classList.remove('active');this.updateLookPrompt();this.lockPointer()}
+  private resumeGame(){this.modalReturnPause=false;$('pause').classList.add('hidden');$('pause').classList.remove('active');$('modal').classList.add('hidden');$('modal').classList.remove('active');this.lockPointer(true)}
   private noOverlay(){return ['pause','terminal','modal','ending','disconnect'].every(id=>$(id).classList.contains('hidden'))}
   private canLook(){return this.inGame&&this.noOverlay()}
   private look(dx:number,dy:number){if(!this.canLook())return;if(this.state.cutscene?.active)this.cutsceneShownAt=0;const k=.0021*this.settings.sensitivity;this.yaw-=dx*k;this.pitch-=(this.settings.invertY?-1:1)*dy*k;this.pitch=Math.max(-1.45,Math.min(1.45,this.pitch))}
-  private exitPointer(){this.intentionalUnlock=true;this.desiredPointerLock=false;window.clearTimeout(this.relockTimer);document.exitPointerLock?.()}
-  private scheduleRelock(){window.clearTimeout(this.relockTimer);if(!this.desiredPointerLock)return;this.relockTimer=window.setTimeout(()=>{if(this.desiredPointerLock&&this.canLook()&&!document.pointerLockElement)this.lockPointer()},1300)}
-  private updateLookPrompt(failed=false){const el=$('look-prompt');const show=this.canLook()&&!document.pointerLockElement;el.classList.toggle('hidden',!show);if(show){const vi=this.settings.lang==='vi';el.innerHTML=failed?(vi?'<strong>Pointer Lock bị chặn</strong><span>Giữ chuột trái kéo để nhìn, chuột phải hoặc bấm để thử khóa chuột lại</span>':'<strong>Pointer Lock was blocked</strong><span>Hold left mouse and drag to look, right-click or click to retry mouse capture</span>'):(vi?'<strong>Bấm để khóa chuột & nhìn quanh</strong><span>Chuột phải: hiện/ẩn con chuột · Giữ chuột trái kéo để nhìn · Esc tạm dừng</span>':'<strong>Click to capture mouse & look around</strong><span>Right-click: show/hide cursor · Hold left mouse and drag · Esc to pause</span>')}}
-  private lockPointer(){if(!this.canLook()||document.pointerLockElement)return;this.desiredPointerLock=true;this.updateLookPrompt();const canvas=$<HTMLCanvasElement>('game-canvas');const fail=()=>{this.updateLookPrompt(true);this.scheduleRelock()};try{const req=canvas.requestPointerLock() as any;if(req?.catch)req.catch(fail)}catch{fail()}}
+  private exitPointer(){this.intentionalUnlock=true;this.desiredPointerLock=false;this.pointerLockFailed=false;this.lockRetryDeadline=0;window.clearTimeout(this.relockTimer);if(document.pointerLockElement)this.lastPointerUnlockAt=performance.now();document.exitPointerLock?.()}
+  private pointerCooldownMs(){return Math.max(0,1450-(performance.now()-this.lastPointerUnlockAt))}
+  private scheduleRelock(){window.clearTimeout(this.relockTimer);if(!this.desiredPointerLock||!this.canLook()||document.pointerLockElement)return;const delay=Math.max(60,this.pointerCooldownMs()+60);this.relockTimer=window.setTimeout(()=>{if(this.desiredPointerLock&&this.canLook()&&!document.pointerLockElement&&performance.now()<this.lockRetryDeadline)this.lockPointer()},delay)}
+  private updateLookPrompt(failed=false){const el=$('look-prompt');const show=this.canLook()&&!document.pointerLockElement;el.classList.toggle('hidden',!show);el.classList.toggle('fullscreen',show&&(failed||this.pointerLockFailed||this.pointerCooldownMs()>0));if(show){const vi=this.settings.lang==='vi';const waiting=this.pointerCooldownMs()>0;el.innerHTML=(failed||this.pointerLockFailed||waiting)?(vi?`<strong>${waiting?'Đang chờ khóa chuột…':'Bấm một lần để khóa chuột'}</strong><span>Bấm bất kỳ đâu trên màn hình này để ẩn con chuột & nhìn quanh · Chuột phải hiện/ẩn con chuột</span>`:`<strong>${waiting?'Waiting to capture mouse…':'Click once to capture mouse'}</strong><span>Click anywhere on this screen to hide the cursor & look around · Right-click shows/hides cursor</span>`):(vi?'<strong>Bấm để khóa chuột & nhìn quanh</strong><span>Chuột phải: hiện/ẩn con chuột · Giữ chuột trái kéo để nhìn · Esc tạm dừng</span>':'<strong>Click to capture mouse & look around</strong><span>Right-click: show/hide cursor · Hold left mouse and drag · Esc to pause</span>')}}
+  private lockPointer(fromGesture=false){
+    if(!this.canLook()||document.pointerLockElement)return;
+    this.desiredPointerLock=true;
+    if(fromGesture)this.lockRetryDeadline=performance.now()+6000;
+    const cooldown=this.pointerCooldownMs();
+    if(cooldown>0){this.pointerLockFailed=true;this.updateLookPrompt(true);this.scheduleRelock();return}
+    const canvas=$<HTMLCanvasElement>('game-canvas');
+    const fail=()=>{this.pointerLockFailed=true;this.updateLookPrompt(true);this.scheduleRelock()};
+    try{
+      const req=(canvas.requestPointerLock as any)({unadjustedMovement:true});
+      if(req?.catch)req.catch(()=>{try{const retry=canvas.requestPointerLock() as any;if(retry?.catch)retry.catch(fail)}catch{fail()}});
+    }catch{
+      try{const req=canvas.requestPointerLock() as any;if(req?.catch)req.catch(fail)}catch{fail()}
+    }
+    this.updateLookPrompt();
+  }
   private applySettings(){applyI18n(this.settings.lang);$('lang-toggle').textContent=this.settings.lang==='vi'?'EN':'VI';this.camera.fov=this.settings.fov;this.camera.updateProjectionMatrix();this.audio.applySettings(this.settings);this.resize();this.updateLookPrompt();if(this.inGame)this.updateHud(true);this.renderLobbySafe()}
   private renderLobbySafe(){if($('lobby').classList.contains('active'))this.renderLobby()}
   private saveSettings(){this.save.settings=this.settings;writeSave(this.save)}

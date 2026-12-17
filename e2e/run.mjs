@@ -63,16 +63,19 @@ try{
    await host.mouse.click(240,135,{button:'right'});await host.waitForFunction(()=>Boolean(document.pointerLockElement),null,{timeout:6000}).catch(()=>{});await sleep(300);
    ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden')}));
    console.log('RIGHT_CLICK_HIDE_CURSOR',JSON.stringify(ui));if(!ui.locked||ui.pause)throw new Error('right-click did not re-lock pointer');
-   await host.keyboard.press('Escape');await sleep(700);
+   await host.keyboard.press('Escape');await sleep(120);
    ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden')}));
    console.log('ESC_PAUSE',JSON.stringify(ui));if(ui.locked||!ui.pause)throw new Error('Esc did not pause/release cursor');
    await host.click('#pause-settings');await sleep(400);
    ui=await host.evaluate(()=>({pause:!document.querySelector('#pause').classList.contains('hidden'),modal:!document.querySelector('#modal').classList.contains('hidden'),settings:document.querySelector('#modal-content')?.textContent?.includes('Chất lượng đồ họa')}));
    console.log('PAUSE_SETTINGS_STACK',JSON.stringify(ui));if(ui.pause||!ui.modal||!ui.settings)throw new Error('settings did not replace pause cleanly');
    await host.screenshot({path:path.join(shots,'pause-settings-stack.png')});
-   await host.click('#modal-close');await sleep(400);
-   ui=await host.evaluate(()=>({pause:!document.querySelector('#pause').classList.contains('hidden'),modal:!document.querySelector('#modal').classList.contains('hidden')}));
-   console.log('SETTINGS_BACK_TO_PAUSE',JSON.stringify(ui));if(!ui.pause||ui.modal)throw new Error('closing settings did not return to pause');
+   await host.click('#settings-resume');await host.waitForFunction(()=>Boolean(document.pointerLockElement),null,{timeout:6000}).catch(()=>{});await sleep(300);
+   ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden'),modal:!document.querySelector('#modal').classList.contains('hidden'),prompt:!document.querySelector('#look-prompt').classList.contains('hidden')}));
+   console.log('SETTINGS_RESUME_RELOCK',JSON.stringify(ui));if(!ui.locked||ui.pause||ui.modal||ui.prompt)throw new Error('settings resume did not re-lock pointer/hide cursor');
+   await host.keyboard.press('Escape');await sleep(120);
+   ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden')}));
+   console.log('ESC_PAUSE_AGAIN',JSON.stringify(ui));if(ui.locked||!ui.pause)throw new Error('second Esc did not pause/release cursor');
    await host.click('#resume-btn');await host.waitForFunction(()=>Boolean(document.pointerLockElement),null,{timeout:6000}).catch(()=>{});await sleep(300);
    ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),pause:!document.querySelector('#pause').classList.contains('hidden'),prompt:!document.querySelector('#look-prompt').classList.contains('hidden')}));
    console.log('RESUME_RELOCK',JSON.stringify(ui));if(!ui.locked||ui.pause||ui.prompt)throw new Error('resume did not re-lock pointer/hide cursor');
@@ -83,7 +86,7 @@ try{
    await host.waitForFunction(()=>document.querySelector('#terminal').classList.contains('hidden'),null,{timeout:6000});
    await host.waitForFunction(()=>Boolean(document.pointerLockElement),null,{timeout:6000}).catch(()=>{});await sleep(300);
    ui=await host.evaluate(()=>({locked:Boolean(document.pointerLockElement),terminal:!document.querySelector('#terminal').classList.contains('hidden'),prompt:!document.querySelector('#look-prompt').classList.contains('hidden')}));
-   console.log('KEYPAD_CLOSE_RELOCK',JSON.stringify(ui));if(!ui.locked||ui.terminal||ui.prompt)throw new Error('keypad close did not re-lock pointer');
+   console.log('KEYPAD_CLOSE_RELOCK',JSON.stringify(ui));await host.screenshot({path:path.join(shots,'resume-pointer-locked.png')});if(!ui.locked||ui.terminal||ui.prompt)throw new Error('keypad close did not re-lock pointer');
  }
  const before=await host.evaluate(()=>window.__TFF_TEST__.getPlayer());
  await host.keyboard.down('w');
